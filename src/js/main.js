@@ -39,6 +39,7 @@ const CHAPTERS = [
 
 let currentChapter = 0;
 let cleanupCurrent = null;
+let forwardLocked = false;
 
 function bootstrap() {
   const header = document.getElementById("site-header");
@@ -101,11 +102,16 @@ function bootstrap() {
 
   const goToChapter = (idx) => {
     const clamped = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
+    if (clamped > currentChapter && forwardLocked) {
+      haptic([12, 20, 12]);
+      return;
+    }
     if (typeof cleanupCurrent === "function") {
       cleanupCurrent();
       cleanupCurrent = null;
     }
     if (sceneLayer) sceneLayer.innerHTML = "";
+    forwardLocked = false;
 
     currentChapter = clamped;
     document.body.setAttribute("data-chapter", String(currentChapter));
@@ -126,9 +132,15 @@ function bootstrap() {
     document.title = `${ch.label} · ${CONFIG.siteName}`;
 
     const maybeCleanup = ch.render(stageContainer, {
-      onNext: () => goToChapter(currentChapter + 1),
+      onNext: () => {
+        forwardLocked = false;
+        goToChapter(currentChapter + 1);
+      },
       onBack: () => goToChapter(currentChapter - 1),
       onReset: () => goToChapter(1),
+      setForwardLocked: (val) => {
+        forwardLocked = Boolean(val);
+      },
     });
 
     if (typeof maybeCleanup === "function") {

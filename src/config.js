@@ -58,7 +58,10 @@ export const CONFIG = {
   lanterns: {
     title: "Five Lanterns",
     titleAccent: "For You",
-    subtitle: "Tap a glowing lantern to read why you are unforgettable.",
+    subtitle: "Five little lights, five beautiful reasons why you're so special. ♡",
+    prompt: "Touch each lantern to discover a little secret.",
+    allLitMessage: "Five little lights, but none shine brighter than you, Khushi. ♡",
+    lockedCta: "Light all five lanterns to continue",
     reasons: [
       {
         label: "Special",
@@ -86,7 +89,7 @@ export const CONFIG = {
         text: "Your kindness, determination, and dreams inspire me to be better every single day. Just knowing you makes the world feel brighter. 💫",
       },
     ],
-    cta: "Walk Under the Memory String",
+    cta: "Walk Under the Memory String ♡",
   },
 
   // Chapter 4: The Memory String

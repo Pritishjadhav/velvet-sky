@@ -22,6 +22,8 @@ import {
   Wand2,
   Coffee,
   Cake,
+  Lock,
+  LockOpen,
 } from "lucide";
 
 export const ICONS = {
@@ -47,6 +49,8 @@ export const ICONS = {
   Wand2,
   Coffee,
   Cake,
+  Lock,
+  LockOpen,
 };
 
 /**
