@@ -1,0 +1,188 @@
+import "../styles/tokens.css";
+import "../styles/base.css";
+import "../styles/sections.css";
+
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { CONFIG } from "../config.js";
+import { ICONS, iconSvg } from "./icons.js";
+import { music } from "./audio.js";
+import { initAmbient } from "./ambient.js";
+import {
+  animateChapterEnter,
+  attachSwipeNavigation,
+  haptic,
+} from "./transitions.js";
+
+import { renderLanternGate } from "../sections/lanternGate.js";
+import { renderStarHeart } from "../sections/starHeart.js";
+import { renderCakeCandles } from "../sections/cakeCandles.js";
+import { renderFloatingLanterns } from "../sections/floatingLanterns.js";
+import { renderMemoryString } from "../sections/memoryString.js";
+import { renderWishCards } from "../sections/wishCards.js";
+import { renderGiftLetter } from "../sections/giftLetter.js";
+import { renderCelebrateFinale } from "../sections/celebrateFinale.js";
+
+gsap.registerPlugin(ScrollTrigger);
+
+// Index 0 = Entry Gate (header hidden); Indices 1..7 = 7 Story Chapters
+const CHAPTERS = [
+  { id: "gate", label: "Lantern Gate", render: renderLanternGate },
+  { id: "star-heart", label: "The Star Heart", render: renderStarHeart },
+  { id: "cake", label: "Cake and Candles", render: renderCakeCandles },
+  { id: "lanterns", label: "Floating Lanterns", render: renderFloatingLanterns },
+  { id: "memories", label: "The Memory String", render: renderMemoryString },
+  { id: "cards", label: "Wish Cards", render: renderWishCards },
+  { id: "letter", label: "The Letter", render: renderGiftLetter },
+  { id: "finale", label: "Celebrate Now", render: renderCelebrateFinale },
+];
+
+let currentChapter = 0;
+let cleanupCurrent = null;
+
+function bootstrap() {
+  const header = document.getElementById("site-header");
+  const footer = document.getElementById("site-footer");
+  const footerText = document.getElementById("footer-text");
+  const stageContainer = document.getElementById("stage-container");
+  const sceneLayer = document.getElementById("scene-layer");
+  const stageMain = document.getElementById("stage-main");
+  const backBtn = document.getElementById("btn-back");
+  const dotsList = document.getElementById("progress-dots");
+  const musicBtn = document.getElementById("btn-music");
+  const eggDialog = document.getElementById("easter-egg-dialog");
+
+  backBtn.innerHTML = iconSvg(ICONS.ChevronLeft, 20);
+  document.getElementById("lightbox-close").innerHTML = iconSvg(ICONS.X, 18);
+  document.getElementById("lightbox-prev").innerHTML = iconSvg(ICONS.ChevronLeft, 22);
+  document.getElementById("lightbox-next").innerHTML = iconSvg(ICONS.ChevronRight, 22);
+  document.getElementById("egg-icon").innerHTML = `${iconSvg(ICONS.Scale, 26)}${iconSvg(ICONS.Heart, 26)}`;
+
+  if (footerText) footerText.textContent = CONFIG.footer;
+  const eggTitle = document.getElementById("egg-title");
+  const eggMsg = document.getElementById("egg-message");
+  if (eggTitle) eggTitle.textContent = CONFIG.easterEgg.title;
+  if (eggMsg) eggMsg.textContent = CONFIG.easterEgg.message;
+
+  music.attachButton(musicBtn);
+  initAmbient();
+
+  // Build 7-step progress constellation for Chapters 1..7
+  dotsList.innerHTML = CHAPTERS.slice(1)
+    .map(
+      (ch, i) => `
+    <li>
+      <button
+        type="button"
+        class="progress-dot-btn"
+        data-chapter-idx="${i + 1}"
+        aria-label="Go to ${ch.label}"
+      >
+        <span class="progress-dot-pip" aria-hidden="true"></span>
+        <span class="progress-dot-star" aria-hidden="true">${iconSvg(ICONS.Star, 14)}</span>
+      </button>
+    </li>`
+    )
+    .join("");
+
+  const dotBtns = dotsList.querySelectorAll(".progress-dot-btn");
+
+  const goToChapter = (idx) => {
+    const clamped = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
+    if (typeof cleanupCurrent === "function") {
+      cleanupCurrent();
+      cleanupCurrent = null;
+    }
+    if (sceneLayer) sceneLayer.innerHTML = "";
+
+    currentChapter = clamped;
+    document.body.setAttribute("data-chapter", String(currentChapter));
+
+    const isGate = currentChapter === 0;
+    const hideFooter = isGate || currentChapter === 2 || currentChapter === 4 || currentChapter === 6 || currentChapter === 7;
+    header.hidden = isGate;
+    footer.hidden = hideFooter;
+    backBtn.hidden = isGate;
+
+    dotBtns.forEach((btn) => {
+      const chIdx = Number(btn.dataset.chapterIdx);
+      btn.setAttribute("aria-current", chIdx === currentChapter ? "step" : "false");
+      btn.classList.toggle("is-done", chIdx < currentChapter);
+    });
+
+    const ch = CHAPTERS[currentChapter];
+    document.title = `${ch.label} · ${CONFIG.siteName}`;
+
+    const maybeCleanup = ch.render(stageContainer, {
+      onNext: () => goToChapter(currentChapter + 1),
+      onBack: () => goToChapter(currentChapter - 1),
+      onReset: () => goToChapter(1),
+    });
+
+    if (typeof maybeCleanup === "function") {
+      cleanupCurrent = maybeCleanup;
+    }
+
+    animateChapterEnter(stageContainer);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  backBtn.addEventListener("click", () => {
+    haptic(12);
+    goToChapter(currentChapter - 1);
+  });
+
+  dotBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = Number(btn.dataset.chapterIdx);
+      if (target !== currentChapter) {
+        haptic(10);
+        goToChapter(target);
+      }
+    });
+  });
+
+  attachSwipeNavigation(stageMain, {
+    onNext: () => {
+      if (currentChapter > 0 && currentChapter < CHAPTERS.length - 1) {
+        goToChapter(currentChapter + 1);
+      }
+    },
+    onBack: () => {
+      if (currentChapter > 0) goToChapter(currentChapter - 1);
+    },
+  });
+
+  // Easter egg: tapping the active star 5 times
+  let taps = 0;
+  let resetTimer = null;
+  dotsList.addEventListener("click", (e) => {
+    const btn = e.target.closest(".progress-dot-btn");
+    if (!btn || btn.getAttribute("aria-current") !== "step") return;
+    taps += 1;
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => { taps = 0; }, 1800);
+
+    if (taps >= 5) {
+      taps = 0;
+      haptic([20, 30, 20]);
+      if (!eggDialog.open) eggDialog.showModal();
+    }
+  });
+
+  if (eggDialog && !("closedBy" in HTMLDialogElement.prototype)) {
+    let pressedOutside = false;
+    const outside = (e) => {
+      const r = eggDialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    eggDialog.addEventListener("pointerdown", (e) => { pressedOutside = outside(e); });
+    eggDialog.addEventListener("pointerup", (e) => {
+      if (pressedOutside && outside(e)) eggDialog.close();
+    });
+  }
+
+  goToChapter(0);
+}
+
+bootstrap();

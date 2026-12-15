@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>Starlit Garden · 27 December</title>
+    <meta
+      name="description"
+      content="A Night-to-Sunrise birthday story told through lanterns, stars, memories, and a rose-gold dawn."
+    />
+    <meta name="theme-color" content="#0b0716" />
+
+    <!-- Open Graph / WhatsApp / Instagram Preview -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Starlit Garden · 27 December" />
+    <meta
+      property="og:description"
+      content="Light a lantern and step into a starry birthday journey from night to sunrise."
+    />
+    <meta property="og:image" content="/images/og-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Starlit Garden · 27 December" />
+    <meta
+      name="twitter:description"
+      content="A handcrafted Night-to-Sunrise birthday story."
+    />
+    <meta name="twitter:image" content="/images/og-preview.png" />
+
+    <!-- Heart SVG Favicon -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff8fab'/%3E%3Cstop offset='100%25' stop-color='%23ffd27a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M32 56S6 39.2 6 21.5C6 12.6 13.1 6 21.5 6c5.1 0 9.6 2.6 10.5 6.4C32.9 8.6 37.4 6 42.5 6 50.9 6 58 12.6 58 21.5 58 39.2 32 56 32 56z'/%3E%3C/svg%3E"
+    />
+
+    <!-- Fonts: Playfair Display, Outfit, Dancing Script -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500;1,600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body data-chapter="0">
+    <!-- Night-to-Sunrise Sky Backdrop -->
+    <div id="sky-backdrop" class="sky-backdrop" aria-hidden="true">
+      <div class="sky-mesh"></div>
+      <div class="sky-glow sky-glow--top"></div>
+      <div class="sky-glow sky-glow--horizon"></div>
+      <div class="sky-grain"></div>
+    </div>
+
+    <!-- Full-Viewport Chapter Scene Layer (Hills, Moon, Table Backdrop, Fireworks) -->
+    <div id="scene-layer" class="scene-layer" aria-hidden="true"></div>
+
+    <!-- Ambient Stars, Fireflies, Petals & Bokeh -->
+    <div id="ambient-layer" class="ambient-layer" aria-hidden="true"></div>
+
+    <!-- Custom Glowing Heart Cursor (Desktop Pointer Only) -->
+    <div id="heart-cursor" class="heart-cursor" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+        <path
+          d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+        />
+      </svg>
+    </div>
+
+    <!-- App Shell -->
+    <div id="app-shell" class="app-shell">
+      <!-- Slim Centered Floating Glass Pill Header (Back + 7-Step Progress + Music) -->
+      <header id="site-header" class="floating-header-wrap" hidden>
+        <div class="floating-header glass-surface">
+          <button
+            id="btn-back"
+            type="button"
+            class="pill-icon-btn"
+            aria-label="Go to previous chapter"
+          ></button>
+
+          <nav class="progress-nav" aria-label="Story chapters">
+            <ol id="progress-dots" class="progress-dots"></ol>
+          </nav>
+
+          <button
+            id="btn-music"
+            type="button"
+            class="pill-icon-btn"
+            aria-label="Unmute background music"
+            aria-pressed="false"
+          ></button>
+        </div>
+      </header>
+
+      <main id="stage-main" class="stage-main" tabindex="-1">
+        <div id="stage-container" class="stage-container"></div>
+      </main>
+
+      <footer id="site-footer" class="site-footer" hidden>
+        <p id="footer-text" class="footer-text"></p>
+      </footer>
+    </div>
+
+    <!-- Native Top-Layer Lightbox Dialog -->
+    <dialog id="memory-lightbox" class="glass-dialog lightbox-dialog" closedby="any" aria-labelledby="lightbox-title">
+      <div class="lightbox-card">
+        <button
+          id="lightbox-close"
+          type="button"
+          class="pill-icon-btn lightbox-close"
+          aria-label="Close photo preview"
+          autofocus
+        ></button>
+        <div class="lightbox-media">
+          <img id="lightbox-img" src="" alt="" />
+          <button id="lightbox-prev" type="button" class="lightbox-nav lightbox-nav--prev" aria-label="Previous photo"></button>
+          <button id="lightbox-next" type="button" class="lightbox-nav lightbox-nav--next" aria-label="Next photo"></button>
+        </div>
+        <div class="lightbox-body">
+          <span id="lightbox-category" class="pill-tag"></span>
+          <h1 id="lightbox-title" class="lightbox-title"></h1>
+          <p id="lightbox-caption" class="lightbox-caption"></p>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Native Top-Layer Easter Egg Dialog -->
+    <dialog id="easter-egg-dialog" class="glass-dialog egg-dialog" closedby="any" aria-labelledby="egg-title">
+      <div class="egg-card">
+        <div id="egg-icon" class="egg-sparkle" aria-hidden="true"></div>
+        <h1 id="egg-title" class="egg-title"></h1>
+        <p id="egg-message" class="egg-message"></p>
+        <form method="dialog">
+          <button type="submit" class="btn-primary" autofocus>Keep This Secret</button>
+        </form>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/js/main.js"></script>
+  </body>
+</html>

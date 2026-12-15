@@ -1,0 +1,114 @@
+/* Design System Tokens — 7-Chapter Starlit Twilight Palette */
+:root {
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Outfit", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-script: "Dancing Script", cursive;
+
+  /* Spacing Scale: 8 / 16 / 24 / 40 / 64 */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-5: 40px;
+  --space-8: 64px;
+
+  /* Sky Progression (Default: Gate Deep Night) */
+  --sky-top: #0b0716;
+  --sky-mid: #140b2e;
+  --sky-bottom: #1b1040;
+  --horizon-glow: rgba(166, 108, 255, 0.18);
+
+  /* Text & Glass */
+  --text-primary: #fdf4f8;
+  --text-secondary: #ead2e3;
+  --text-muted: #cbb0cc;
+
+  --glass-bg: rgba(22, 12, 48, 0.56);
+  --glass-bg-strong: rgba(18, 9, 38, 0.9);
+  --glass-border: rgba(255, 206, 228, 0.22);
+  --glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --glass-shadow: 0 20px 50px rgba(4, 2, 12, 0.52);
+
+  /* Accents */
+  --gold: #ffd27a;
+  --rose: #ff8fab;
+  --plum: #5b2a86;
+  --magenta: #c2488d;
+  --peach: #ffd1a6;
+  --cream: #fff1e0;
+
+  /* Radii & Safe Areas */
+  --radius-card: 28px;
+  --radius-lg: 32px;
+  --radius-pill: 999px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* Fluid Typography */
+  --text-xs: clamp(0.75rem, 0.72rem + 0.15vw, 0.85rem);
+  --text-sm: clamp(0.9rem, 0.85rem + 0.25vw, 1.02rem);
+  --text-base: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
+  --text-lg: clamp(1.15rem, 1.05rem + 0.5vw, 1.38rem);
+  --text-xl: clamp(1.4rem, 1.2rem + 0.9vw, 1.9rem);
+  --text-2xl: clamp(1.9rem, 1.45rem + 2vw, 3rem);
+  --text-hero: clamp(2.45rem, 1.8rem + 3.4vw, 4.6rem);
+}
+
+/* Chapter-by-Chapter Sky Progression (0 Gate, 1..7 Chapters) */
+body[data-chapter="0"] {
+  --sky-top: #0b0716;
+  --sky-mid: #130b2c;
+  --sky-bottom: #1b1040;
+  --horizon-glow: rgba(255, 210, 122, 0.12);
+}
+
+body[data-chapter="1"] {
+  --sky-top: #0b0716;
+  --sky-mid: #1a0d36;
+  --sky-bottom: #2a1250;
+  --horizon-glow: rgba(255, 110, 168, 0.24);
+}
+
+body[data-chapter="2"] {
+  --sky-top: #180e38;
+  --sky-mid: #2f185e;
+  --sky-bottom: #472178;
+  --horizon-glow: rgba(194, 72, 141, 0.24);
+}
+
+body[data-chapter="3"] {
+  --sky-top: #281552;
+  --sky-mid: #4a2278;
+  --sky-bottom: #632d8f;
+  --horizon-glow: rgba(255, 210, 122, 0.25);
+}
+
+body[data-chapter="4"] {
+  --sky-top: #3e1c66;
+  --sky-mid: #6e2d8a;
+  --sky-bottom: #9d3c8c;
+  --horizon-glow: rgba(255, 143, 171, 0.3);
+}
+
+body[data-chapter="5"] {
+  --sky-top: #5b2a86;
+  --sky-mid: #983a8b;
+  --sky-bottom: #c2488d;
+  --horizon-glow: rgba(255, 209, 166, 0.36);
+}
+
+body[data-chapter="6"] {
+  --sky-top: #381856;
+  --sky-mid: #6a2875;
+  --sky-bottom: #9b3a7c;
+  --horizon-glow: rgba(255, 180, 205, 0.32);
+}
+
+/* Chapter 7: Dark Starry Twilight Sky for Fireworks Finale */
+body[data-chapter="7"] {
+  --sky-top: #070412;
+  --sky-mid: #130a2b;
+  --sky-bottom: #221044;
+  --horizon-glow: rgba(255, 77, 148, 0.2);
+}
