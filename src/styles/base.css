@@ -8,17 +8,20 @@ html {
   font-family: var(--font-sans);
   background: #0b0716;
   color: var(--text-primary);
-  overflow-x: clip;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
   color: var(--text-primary);
   font-size: var(--text-base);
-  line-height: 1.6;
-  overflow-x: clip;
+  line-height: 1.55;
+  overflow: hidden;
   -webkit-font-smoothing: antialiased;
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
@@ -304,22 +307,24 @@ body[data-chapter="7"] .pill-tag {
   transform: scale(0.97);
 }
 
-/* App Shell — Full Viewport Width, Centered Content */
+/* App Shell — Locked 100dvh Flex Column (Header + Scrollable Stage + Permanent Footer) */
 .app-shell {
   position: relative;
   z-index: 5;
   width: 100%;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* Slim Centered Floating Glass Pill Header */
 .floating-header-wrap {
-  position: sticky;
-  top: 0;
+  flex: 0 0 auto;
+  position: relative;
   z-index: 40;
-  padding: calc(10px + var(--safe-top)) var(--space-2) 0;
+  padding: calc(8px + var(--safe-top)) var(--space-2) 4px;
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -435,13 +440,18 @@ body[data-chapter="7"] .pill-tag {
 
 .stage-main {
   flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: var(--space-3) var(--space-2) calc(var(--space-5) + var(--safe-bottom));
+  justify-content: safe center;
+  padding: clamp(6px, 1.5dvh, 16px) var(--space-2);
   touch-action: pan-y;
+  scrollbar-width: thin;
 }
 
 .stage-container {
@@ -466,18 +476,18 @@ body[data-chapter="7"] .pill-tag {
 }
 
 .site-footer {
+  flex: 0 0 auto;
   position: relative;
   z-index: 5;
   width: 100%;
-  padding: var(--space-2) var(--space-2) calc(var(--space-3) + var(--safe-bottom));
+  padding: 6px var(--space-2) calc(8px + var(--safe-bottom));
   text-align: center;
-  margin-top: auto;
 }
 
 .footer-glow-divider {
-  width: min(86vw, 420px);
+  width: min(86vw, 400px);
   height: 1px;
-  margin: 0 auto var(--space-2);
+  margin: 0 auto 6px;
   background: linear-gradient(90deg, transparent, rgba(244, 217, 166, 0.55), rgba(248, 200, 220, 0.65), rgba(244, 217, 166, 0.55), transparent);
   box-shadow: 0 0 12px rgba(248, 200, 220, 0.35);
 }

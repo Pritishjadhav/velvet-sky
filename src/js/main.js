@@ -136,7 +136,7 @@ function bootstrap() {
     }
 
     animateChapterEnter(stageContainer);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    stageMain.scrollTo({ top: 0, behavior: "instant" });
   };
 
   backBtn.addEventListener("click", () => {

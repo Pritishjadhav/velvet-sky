@@ -8,8 +8,8 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: var(--space-3);
-  padding: var(--space-1) 0 var(--space-2);
+  gap: clamp(12px, 2dvh, 22px);
+  padding: 4px 0 8px;
 }
 
 .chapter--wide {
@@ -114,17 +114,15 @@
 }
 
 .lg-chapter {
-  min-height: calc(100dvh - 130px);
   justify-content: center;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  padding-bottom: var(--space-3);
+  gap: clamp(10px, 1.8dvh, 18px);
+  padding: 4px 0;
 }
 
 .lg-lantern-btn {
   position: relative;
-  width: 212px;
-  height: 212px;
+  width: min(44vw, 24dvh, 196px);
+  height: min(44vw, 24dvh, 196px);
   border-radius: 50%;
   border: 0;
   background: transparent;
@@ -145,8 +143,8 @@
 }
 
 .lg-lantern-float {
-  width: 126px;
-  height: 158px;
+  width: 60%;
+  height: 74%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -309,16 +307,13 @@
 }
 
 .star-heart-chapter {
-  min-height: calc(100dvh - 104px);
-  padding-top: var(--space-2);
-  padding-bottom: calc(var(--space-5) + var(--safe-bottom));
   justify-content: center;
-  gap: var(--space-2);
+  gap: clamp(10px, 1.8dvh, 18px);
 }
 
 .sh-hero-wrap {
   position: relative;
-  width: min(80vw, 42dvh, 340px);
+  width: min(76vw, 36dvh, 320px);
   aspect-ratio: 1 / 0.92;
   display: flex;
   align-items: center;
@@ -328,7 +323,7 @@
 }
 
 .sh-hero-wrap.is-compact {
-  width: min(54vw, 26dvh, 210px);
+  width: min(46vw, 22dvh, 185px);
 }
 
 .sh-shockwave {
@@ -589,32 +584,29 @@
 }
 
 .cake-chapter {
-  min-height: calc(100dvh - 104px);
-  padding-top: var(--space-3);
-  padding-bottom: calc(var(--space-5) + var(--safe-bottom));
   justify-content: center;
-  gap: var(--space-2);
+  gap: clamp(10px, 1.8dvh, 18px);
 }
 
 .cake-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.65rem, 5.2vw, 2.5rem);
+  font-size: clamp(1.55rem, 4.8vw, 2.35rem);
   font-weight: 800;
   line-height: 1.15;
 }
 
 .cake-hint-script {
   margin: 0;
-  font-size: clamp(1.25rem, 4vw, 1.55rem);
+  font-size: clamp(1.2rem, 3.8vw, 1.5rem);
   color: var(--gold);
 }
 .cake-hint-script[hidden] { display: none; }
 
 .table-scene-wrap {
   position: relative;
-  width: min(94vw, 440px);
-  height: min(44dvh, 330px);
+  width: min(92vw, 420px);
+  height: min(38dvh, 300px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1043,7 +1035,7 @@
 }
 
 .memory-cta {
-  margin-top: var(--space-5);
+  margin-top: clamp(14px, 2.8dvh, 32px);
 }
 
 /* =========================================================
@@ -1109,9 +1101,8 @@
 
 .sc-section {
   max-width: 1120px;
-  gap: var(--space-3);
-  padding-top: var(--space-2);
-  padding-bottom: calc(var(--space-5) + var(--safe-bottom));
+  gap: clamp(12px, 2dvh, 22px);
+  padding: 4px 0 8px;
 }
 
 .sc-header {
@@ -1216,7 +1207,7 @@
 .sc-card {
   position: relative;
   width: 100%;
-  height: clamp(228px, 34vw, 272px);
+  height: clamp(192px, 27dvh, 256px);
   border: 0;
   padding: 0;
   background: transparent;
@@ -1514,10 +1505,8 @@
 .letter-chapter {
   width: 100%;
   max-width: 560px;
-  min-height: calc(100dvh - 160px);
   margin: 0 auto;
-  padding-top: var(--space-5);
-  padding-bottom: var(--space-3);
+  padding: 8px 0 12px;
   justify-content: center;
 }
 
@@ -1891,7 +1880,6 @@
 }
 
 .finale-chapter {
-  min-height: calc(100dvh - 110px);
   justify-content: center;
   position: relative;
   z-index: 6;
