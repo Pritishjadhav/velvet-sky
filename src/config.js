@@ -128,7 +128,7 @@ export const CONFIG = {
   wishCards: {
     title: "Five Secret",
     titleAccent: "Compliments",
-    subtitle: "Tap each card to flip it open.",
+    subtitle: "Five little secrets, each holding something beautiful about you.",
     cards: [
       {
         front: "I",

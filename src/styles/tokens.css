@@ -92,10 +92,10 @@ body[data-chapter="4"] {
 }
 
 body[data-chapter="5"] {
-  --sky-top: #5b2a86;
-  --sky-mid: #983a8b;
-  --sky-bottom: #c2488d;
-  --horizon-glow: rgba(255, 209, 166, 0.36);
+  --sky-top: #6d4c8f;
+  --sky-mid: #c77da9;
+  --sky-bottom: #f7bfa8;
+  --horizon-glow: rgba(255, 210, 122, 0.45);
 }
 
 body[data-chapter="6"] {
