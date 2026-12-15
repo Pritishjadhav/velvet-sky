@@ -452,16 +452,97 @@ body[data-chapter="7"] .pill-tag {
   margin: 0 auto;
 }
 
-.site-footer {
-  padding: var(--space-2) var(--space-2) calc(var(--space-2) + var(--safe-bottom));
-  text-align: center;
+.floating-header-wrap.is-gate-only {
+  justify-content: flex-end;
 }
 
-.footer-text {
+.floating-header-wrap.is-gate-only .floating-header {
+  width: auto;
+  padding: 4px;
+}
+
+.progress-nav[hidden] {
+  display: none;
+}
+
+.site-footer {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  padding: var(--space-2) var(--space-2) calc(var(--space-3) + var(--safe-bottom));
+  text-align: center;
+  margin-top: auto;
+}
+
+.footer-glow-divider {
+  width: min(86vw, 420px);
+  height: 1px;
+  margin: 0 auto var(--space-2);
+  background: linear-gradient(90deg, transparent, rgba(244, 217, 166, 0.55), rgba(248, 200, 220, 0.65), rgba(244, 217, 166, 0.55), transparent);
+  box-shadow: 0 0 12px rgba(248, 200, 220, 0.35);
+}
+
+.footer-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.footer-line-1 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: #fff8f5;
+  text-shadow: 0 1px 10px rgba(11, 7, 22, 0.55);
+}
+
+.footer-sparkle {
+  display: inline-flex;
+  color: #f4d9a6;
+}
+
+.footer-heart {
+  display: inline-flex;
+  color: #ff6b9d;
+  filter: drop-shadow(0 0 8px rgba(255, 107, 157, 0.8));
+}
+.footer-heart svg {
+  fill: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .footer-heart {
+    animation: footerHeartBeat 1.5s ease-in-out infinite;
+  }
+}
+@keyframes footerHeartBeat {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.22); }
+  45% { transform: scale(1); }
+  65% { transform: scale(1.14); }
+}
+
+.footer-khushi {
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1;
+  background: linear-gradient(125deg, #fff8f5, #f4d9a6, #f8c8dc);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.footer-line-2 {
   margin: 0;
   font-size: var(--text-xs);
-  color: var(--text-muted);
-  letter-spacing: 0.08em;
+  color: rgba(255, 248, 245, 0.86);
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 8px rgba(11, 7, 22, 0.5);
 }
 
 /* Native Top-Layer Dialogs */

@@ -14,11 +14,13 @@ export const CONFIG = {
     volume: 0.35,
   },
 
-  // Chapter 0 (Gate): Lantern Gate
+  // Chapter 0 (Gate): Magical Lantern Experience
   lanternGate: {
-    prompt: "Hold to light the lantern",
-    fallbackBtn: "Tap to light the lantern",
-    litMessage: "The stars are waking up for you…",
+    title: "A Little Universe, Just for You ♡",
+    subtitle: "Some nights are written in the stars. This one is written for you, Khushi.",
+    holdPrompt: "Hold the lantern to light it",
+    ctaBtn: "Light Up Your Little Universe",
+    litMessage: "Lighting up your little universe…",
   },
 
   // Chapter 1: The Star Heart
@@ -169,7 +171,8 @@ export const CONFIG = {
     giftTitle: "A Letter",
     giftAccent: "For You",
     giftHint: "Tap to unwrap",
-    sealHint: "Tap the seal",
+    sealHint: "A little letter, just for you ♡",
+    dateLabel: "27 December",
     salutation: "Dearest Khushi,",
     paragraphs: [
       "As the night softens around us, I wanted to leave you a quiet note — drafted with care, like my favorite brief — to tell you how deeply special you are to me.",

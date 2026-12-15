@@ -42,8 +42,7 @@ let cleanupCurrent = null;
 
 function bootstrap() {
   const header = document.getElementById("site-header");
-  const footer = document.getElementById("site-footer");
-  const footerText = document.getElementById("footer-text");
+  const footerContent = document.getElementById("footer-content");
   const stageContainer = document.getElementById("stage-container");
   const sceneLayer = document.getElementById("scene-layer");
   const stageMain = document.getElementById("stage-main");
@@ -58,13 +57,26 @@ function bootstrap() {
   document.getElementById("lightbox-next").innerHTML = iconSvg(ICONS.ChevronRight, 22);
   document.getElementById("egg-icon").innerHTML = `${iconSvg(ICONS.Scale, 26)}${iconSvg(ICONS.Heart, 26)}`;
 
-  if (footerText) footerText.textContent = CONFIG.footer;
+  if (footerContent) {
+    footerContent.innerHTML = `
+      <p class="footer-line-1">
+        <span class="footer-sparkle" aria-hidden="true">${iconSvg(ICONS.Sparkles, 14)}</span>
+        <span>Made with</span>
+        <span class="footer-heart" aria-hidden="true">${iconSvg(ICONS.Heart, 15)}</span>
+        <span>for</span>
+        <span class="footer-khushi font-script">${CONFIG.recipientName}</span>
+        <span class="footer-sparkle" aria-hidden="true">${iconSvg(ICONS.Sparkles, 14)}</span>
+      </p>
+      <p class="footer-line-2">27 December · All Your Dreams Shall Come True ✨</p>
+    `;
+  }
   const eggTitle = document.getElementById("egg-title");
   const eggMsg = document.getElementById("egg-message");
   if (eggTitle) eggTitle.textContent = CONFIG.easterEgg.title;
   if (eggMsg) eggMsg.textContent = CONFIG.easterEgg.message;
 
   music.attachButton(musicBtn);
+  music.initAutoplay();
   initAmbient();
 
   // Build 7-step progress constellation for Chapters 1..7
@@ -99,10 +111,10 @@ function bootstrap() {
     document.body.setAttribute("data-chapter", String(currentChapter));
 
     const isGate = currentChapter === 0;
-    const hideFooter = isGate || currentChapter === 2 || currentChapter === 4 || currentChapter === 6 || currentChapter === 7;
-    header.hidden = isGate;
-    footer.hidden = hideFooter;
+    header.classList.toggle("is-gate-only", isGate);
+    header.hidden = false;
     backBtn.hidden = isGate;
+    dotsList.closest(".progress-nav").hidden = isGate;
 
     dotBtns.forEach((btn) => {
       const chIdx = Number(btn.dataset.chapterIdx);

@@ -4,12 +4,16 @@ import { CONFIG } from "../config.js";
 import { ICONS, iconSvg } from "../js/icons.js";
 import { haptic, prefersReducedMotion } from "../js/transitions.js";
 
+const CORNER_ROSE = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="#F8C8DC" stroke="#E8B4A0" stroke-width="1.2"/><circle cx="12" cy="12" r="2" fill="#E8B4A0"/></svg>`;
+const CORNER_BUTTERFLY = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 12 C8 5, 2 7, 4 12 C5 15, 9 16, 12 13 C15 16, 19 15, 20 12 C22 7, 16 5, 12 12 Z" fill="#DCC6F5" stroke="#E8B4A0" stroke-width="1"/></svg>`;
+
 /**
- * Chapter 6: Gift & Letter
- * - Centered 3D envelope with glowing wax-seal heart & "Tap the seal" pulse hint
- * - Seal cracks with heart burst, flap opens in 3D, cream paper slides out smoothly
- * - Full-height readable paper (no cut-off on 360px phones), 0.4s paragraph stagger,
- *   corner SVG hearts, and "Step Into the Celebration" CTA revealed at the end.
+ * Chapter 6: Gift & Romantic Love Letter
+ * - Gift box unwraps into a blush-pink silk-ribboned envelope with a rose-gold heart wax seal
+ * - "A little letter, just for you ♡" + heartbeat seal -> opens flap, slides out ivory-pearl letter,
+ *   then gracefully fades/moves the envelope away
+ * - "27 December" date, corner roses/hearts/butterflies, floral watermark, paragraph-by-paragraph reveal,
+ *   and animated signature with gently beating heart
  */
 export function renderGiftLetter(container, { onNext }) {
   const { giftLetter } = CONFIG;
@@ -27,21 +31,21 @@ export function renderGiftLetter(container, { onNext }) {
         <svg class="gift-svg" viewBox="0 0 110 100" aria-hidden="true">
           <defs>
             <linearGradient id="giftBaseGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#ff8fab" />
-              <stop offset="100%" stop-color="#c2488d" />
+              <stop offset="0%" stop-color="#F8C8DC" />
+              <stop offset="100%" stop-color="#E8B4A0" />
             </linearGradient>
             <linearGradient id="giftLidGrad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#ffd1a6" />
-              <stop offset="100%" stop-color="#ff8fab" />
+              <stop offset="0%" stop-color="#FFD8C2" />
+              <stop offset="100%" stop-color="#F8C8DC" />
             </linearGradient>
           </defs>
-          <rect x="16" y="38" width="78" height="54" rx="10" fill="url(#giftBaseGrad)" />
-          <rect x="48" y="38" width="14" height="54" fill="#ffd27a" />
+          <rect x="16" y="38" width="78" height="54" rx="10" fill="url(#giftBaseGrad)" stroke="#F4D9A6" stroke-width="1.4" />
+          <rect x="48" y="38" width="14" height="54" fill="#F4D9A6" />
           <g id="gift-lid-group">
-            <rect x="10" y="22" width="90" height="20" rx="7" fill="url(#giftLidGrad)" />
-            <rect x="48" y="22" width="14" height="20" fill="#ffd27a" />
-            <path d="M55,22 C42,6 28,12 36,22 Z" fill="#ffd27a" />
-            <path d="M55,22 C68,6 82,12 74,22 Z" fill="#ffd27a" />
+            <rect x="10" y="22" width="90" height="20" rx="7" fill="url(#giftLidGrad)" stroke="#F4D9A6" stroke-width="1.2" />
+            <rect x="48" y="22" width="14" height="20" fill="#F4D9A6" />
+            <path d="M55,22 C42,6 28,12 36,22 Z" fill="#F4D9A6" />
+            <path d="M55,22 C68,6 82,12 74,22 Z" fill="#F4D9A6" />
           </g>
         </svg>
         <span class="pill-tag">
@@ -51,35 +55,57 @@ export function renderGiftLetter(container, { onNext }) {
       </button>
 
       <div id="envelope-stage" class="envelope-stage" hidden>
-        <div id="envelope-shell" class="envelope-shell">
-          <div class="envelope-back"></div>
-          <div class="envelope-flap"></div>
-          <div class="envelope-pocket"></div>
+        <div id="envelope-shell" class="blush-envelope">
+          <div class="blush-env-back"></div>
+          <div class="blush-env-flap"></div>
+          <div class="blush-env-pocket"></div>
+          <div class="blush-silk-ribbon" aria-hidden="true"></div>
+          <span class="blush-env-floral blush-env-floral--l" aria-hidden="true">${CORNER_ROSE}</span>
+          <span class="blush-env-floral blush-env-floral--r" aria-hidden="true">${CORNER_ROSE}</span>
 
-          <button id="wax-seal-btn" type="button" class="wax-seal-btn" aria-label="${giftLetter.sealHint}">
+          <button id="wax-seal-btn" type="button" class="rosegold-wax-seal" aria-label="Open love letter">
             ${iconSvg(ICONS.Heart, 26)}
           </button>
-          <span id="seal-hint-pill" class="seal-hint-pill">${giftLetter.sealHint}</span>
+          <span id="seal-hint-pill" class="blush-seal-caption font-script">${giftLetter.sealHint}</span>
         </div>
 
         <div class="letter-paper-wrap" id="letter-paper-wrap" hidden>
           <div class="letter-float-sparkles" aria-hidden="true">
             <span class="lf-spark lf-spark--1">${iconSvg(ICONS.Heart, 14)}</span>
             <span class="lf-spark lf-spark--2">${iconSvg(ICONS.Sparkles, 15)}</span>
-            <span class="lf-spark lf-spark--3">${iconSvg(ICONS.Heart, 13)}</span>
+            <span class="lf-spark lf-spark--3">${CORNER_BUTTERFLY}</span>
           </div>
 
-          <article id="letter-paper" class="letter-paper" tabindex="0" aria-label="Birthday letter">
-            <span class="paper-corner paper-corner--tl" aria-hidden="true">${iconSvg(ICONS.Heart, 14)}</span>
-            <span class="paper-corner paper-corner--tr" aria-hidden="true">${iconSvg(ICONS.Sparkles, 14)}</span>
-            <span class="paper-corner paper-corner--bl" aria-hidden="true">${iconSvg(ICONS.Sparkles, 14)}</span>
-            <span class="paper-corner paper-corner--br" aria-hidden="true">${iconSvg(ICONS.Heart, 14)}</span>
+          <article id="letter-paper" class="luxury-letter-paper" tabindex="0" aria-label="Birthday letter to Khushi">
+            <!-- Subtle Floral Watermark -->
+            <svg class="letter-watermark" viewBox="0 0 120 120" aria-hidden="true">
+              <g fill="none" stroke="rgba(232, 180, 160, 0.22)" stroke-width="1.5">
+                <ellipse cx="60" cy="34" rx="12" ry="22"/>
+                <ellipse cx="60" cy="86" rx="12" ry="22"/>
+                <ellipse cx="34" cy="60" rx="22" ry="12"/>
+                <ellipse cx="86" cy="60" rx="22" ry="12"/>
+                <circle cx="60" cy="60" r="10"/>
+              </g>
+            </svg>
 
-            <h2 class="letter-salutation">${giftLetter.salutation}</h2>
+            <span class="paper-corner paper-corner--tl" aria-hidden="true">${CORNER_ROSE}</span>
+            <span class="paper-corner paper-corner--tr" aria-hidden="true">${CORNER_BUTTERFLY}</span>
+            <span class="paper-corner paper-corner--bl" aria-hidden="true">${iconSvg(ICONS.Heart, 14)}</span>
+            <span class="paper-corner paper-corner--br" aria-hidden="true">${CORNER_ROSE}</span>
+
+            <div class="letter-top-row">
+              <h2 class="letter-salutation">${giftLetter.salutation}</h2>
+              <span class="letter-date-badge">${giftLetter.dateLabel}</span>
+            </div>
+
             ${giftLetter.paragraphs.map((p) => `<p class="letter-line">${p}</p>`).join("")}
+
             <div class="letter-signoff">
-              <div>${giftLetter.signOff}</div>
-              <div class="letter-signature">${giftLetter.signature}</div>
+              <div class="letter-signoff-line">${giftLetter.signOff}</div>
+              <div class="letter-signature-row">
+                <span class="letter-signature">${giftLetter.signature.replace("❤️", "").trim()}</span>
+                <span class="letter-sig-heart" aria-hidden="true">${iconSvg(ICONS.Heart, 18)}</span>
+              </div>
             </div>
           </article>
         </div>
@@ -123,10 +149,10 @@ export function renderGiftLetter(container, { onNext }) {
     shakeTween?.kill();
 
     confetti({
-      particleCount: 95,
+      particleCount: 90,
       spread: 80,
       origin: { y: 0.55 },
-      colors: ["#ff8fab", "#ffd27a", "#fff1e0"],
+      colors: ["#F8C8DC", "#F4D9A6", "#FFF8F5", "#DCC6F5"],
     });
 
     const showEnvelope = () => {
@@ -158,20 +184,20 @@ export function renderGiftLetter(container, { onNext }) {
     envOpened = true;
     haptic([18, 25, 18]);
     envShell.classList.add("is-open");
-    subEl.textContent = "Read every word slowly ✨";
+    subEl.textContent = "Read every word slowly ♡";
 
     confetti({
-      particleCount: 45,
-      spread: 55,
+      particleCount: 50,
+      spread: 60,
       origin: { y: 0.45 },
-      colors: ["#ff4d94", "#ff8fab", "#ffd27a"],
+      colors: ["#F8C8DC", "#F4D9A6", "#E8B4A0"],
     });
 
     if (!prefersReducedMotion()) {
       gsap.to([sealBtn, sealHint], {
-        scale: 1.25,
+        scale: 1.22,
         opacity: 0,
-        duration: 0.3,
+        duration: 0.28,
         onComplete: () => {
           sealBtn.hidden = true;
           sealHint.hidden = true;
@@ -186,15 +212,29 @@ export function renderGiftLetter(container, { onNext }) {
       paperWrap.hidden = false;
 
       if (prefersReducedMotion()) {
+        envShell.hidden = true;
         nextBtn.hidden = false;
         return;
       }
 
       gsap.fromTo(
         paper,
-        { opacity: 0, y: 36 },
-        { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }
+        { opacity: 0, y: 42 },
+        { opacity: 1, y: 0, duration: 0.65, ease: "power2.out" }
       );
+
+      // Gracefully move envelope away once letter rises
+      gsap.to(envShell, {
+        y: -26,
+        scale: 0.92,
+        opacity: 0,
+        duration: 0.55,
+        delay: 0.35,
+        ease: "power2.inOut",
+        onComplete: () => {
+          envShell.hidden = true;
+        },
+      });
 
       const lines = paper.querySelectorAll(".letter-line, .letter-signoff");
       gsap.fromTo(
@@ -203,9 +243,9 @@ export function renderGiftLetter(container, { onNext }) {
         {
           opacity: 1,
           y: 0,
-          stagger: 0.4,
+          stagger: 0.42,
           duration: 0.5,
-          delay: 0.25,
+          delay: 0.35,
           ease: "power2.out",
           onComplete: () => {
             nextBtn.hidden = false;
@@ -227,7 +267,7 @@ export function renderGiftLetter(container, { onNext }) {
           ease: "sine.inOut",
         });
       });
-    }, prefersReducedMotion() ? 40 : 420);
+    }, prefersReducedMotion() ? 40 : 450);
   };
 
   sealBtn.addEventListener("click", (e) => {

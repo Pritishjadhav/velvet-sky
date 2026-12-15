@@ -57,10 +57,10 @@
 
 /* Chapter-by-Chapter Sky Progression (0 Gate, 1..7 Chapters) */
 body[data-chapter="0"] {
-  --sky-top: #0b0716;
-  --sky-mid: #130b2c;
-  --sky-bottom: #1b1040;
-  --horizon-glow: rgba(255, 210, 122, 0.12);
+  --sky-top: #372356;
+  --sky-mid: #594078;
+  --sky-bottom: #a36a9c;
+  --horizon-glow: rgba(248, 200, 220, 0.36);
 }
 
 body[data-chapter="1"] {
