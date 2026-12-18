@@ -20,10 +20,11 @@
         <h1 id="login-title" class="admin-title">Velvet Sky Analytics</h1>
         <p class="admin-sub">Enter your admin password to view visitor insights.</p>
 
-        <form id="login-form" class="login-form">
+        <form id="login-form" class="login-form" method="post" novalidate>
           <label for="admin-password" class="sr-only">Admin password</label>
           <input
             id="admin-password"
+            name="password"
             type="password"
             class="admin-input"
             placeholder="Enter admin password"

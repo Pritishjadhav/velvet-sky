@@ -4,6 +4,7 @@ const loginView = document.getElementById("login-view");
 const dashView = document.getElementById("dashboard-view");
 const loginForm = document.getElementById("login-form");
 const passwordInput = document.getElementById("admin-password");
+const loginSubmitBtn = document.getElementById("login-submit");
 const loginError = document.getElementById("login-error");
 
 const kpiTotal = document.getElementById("kpi-total");
@@ -29,6 +30,17 @@ const logoutBtn = document.getElementById("btn-logout");
 
 let currentPage = 1;
 let totalPages = 1;
+let isSubmitting = false;
+
+function showLoginError(message) {
+  loginError.textContent = message;
+  loginError.hidden = false;
+}
+
+function clearLoginError() {
+  loginError.textContent = "";
+  loginError.hidden = true;
+}
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -69,7 +81,7 @@ function renderDeviceBreakdown(breakdown = {}) {
   deviceBreakdownEl.innerHTML = rows.join("");
 }
 
-async function loadVisits(page = 1) {
+async function loadVisits(page = 1, { silentOn401 = false } = {}) {
   currentPage = page;
   const params = new URLSearchParams({
     page: String(currentPage),
@@ -80,32 +92,44 @@ async function loadVisits(page = 1) {
   if (filterFrom.value) params.set("from", filterFrom.value);
   if (filterTo.value) params.set("to", filterTo.value);
 
-  const res = await fetch(`/api/admin/visits?${params.toString()}`, {
-    credentials: "same-origin",
-  });
+  try {
+    const res = await fetch(`/api/admin/visits?${params.toString()}`, {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
 
-  if (res.status === 401) {
-    dashView.hidden = true;
-    loginView.hidden = false;
-    return false;
-  }
+    if (res.status === 401) {
+      dashView.hidden = true;
+      loginView.hidden = false;
+      if (!silentOn401) {
+        showLoginError("Session could not be established. Please check ADMIN_SESSION_SECRET and cookies.");
+      }
+      return false;
+    }
 
-  if (!res.ok) return false;
-  const data = await res.json();
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      if (!silentOn401) {
+        showLoginError(err.error || `Unable to load analytics (HTTP ${res.status}).`);
+      }
+      return false;
+    }
 
-  loginView.hidden = true;
-  dashView.hidden = false;
+    const data = await res.json();
 
-  kpiTotal.textContent = String(data.summary?.totalVisitors ?? 0);
-  kpiToday.textContent = String(data.summary?.todayVisitors ?? 0);
-  kpiSessions.textContent = String(data.summary?.uniqueSessions ?? 0);
-  renderDeviceBreakdown(data.summary?.deviceBreakdown);
+    loginView.hidden = true;
+    dashView.hidden = false;
 
-  const visits = data.visits || [];
-  emptyState.hidden = visits.length > 0;
-  tbody.innerHTML = visits
-    .map(
-      (v) => `
+    kpiTotal.textContent = String(data.summary?.totalVisitors ?? 0);
+    kpiToday.textContent = String(data.summary?.todayVisitors ?? 0);
+    kpiSessions.textContent = String(data.summary?.uniqueSessions ?? 0);
+    renderDeviceBreakdown(data.summary?.deviceBreakdown);
+
+    const visits = data.visits || [];
+    emptyState.hidden = visits.length > 0;
+    tbody.innerHTML = visits
+      .map(
+        (v) => `
       <tr>
         <td>${escapeHtml(formatDateTime(v.visited_at))}</td>
         <td><span class="badge-device">${escapeHtml(v.device_type)}</span></td>
@@ -114,36 +138,66 @@ async function loadVisits(page = 1) {
         <td>${escapeHtml(v.page_path)}</td>
         <td>${escapeHtml(v.referrer)}</td>
       </tr>`
-    )
-    .join("");
+      )
+      .join("");
 
-  totalPages = data.pagination?.totalPages || 1;
-  pageInfo.textContent = `Page ${currentPage} of ${totalPages} (${data.pagination?.total ?? 0} records)`;
-  prevPageBtn.disabled = currentPage <= 1;
-  nextPageBtn.disabled = currentPage >= totalPages;
-  return true;
+    totalPages = data.pagination?.totalPages || 1;
+    pageInfo.textContent = `Page ${currentPage} of ${totalPages} (${data.pagination?.total ?? 0} records)`;
+    prevPageBtn.disabled = currentPage <= 1;
+    nextPageBtn.disabled = currentPage >= totalPages;
+    return true;
+  } catch {
+    if (!silentOn401) {
+      showLoginError("Network error while loading the dashboard. Please try again.");
+    }
+    return false;
+  }
 }
 
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  loginError.hidden = true;
+  if (isSubmitting) return;
 
-  const res = await fetch("/api/admin/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ password: passwordInput.value }),
-  });
+  clearLoginError();
+  const password = passwordInput.value;
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    loginError.textContent = err.error || "Invalid password";
-    loginError.hidden = false;
+  if (!password) {
+    showLoginError("Please enter the admin password.");
+    passwordInput.focus();
     return;
   }
 
-  passwordInput.value = "";
-  await loadVisits(1);
+  isSubmitting = true;
+  loginSubmitBtn.disabled = true;
+  const originalLabel = loginSubmitBtn.textContent;
+  loginSubmitBtn.textContent = "Signing in…";
+
+  try {
+    const res = await fetch("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+      body: JSON.stringify({ password }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      showLoginError(err.error || `Sign in failed (HTTP ${res.status}).`);
+      return;
+    }
+
+    const loaded = await loadVisits(1, { silentOn401: false });
+    if (loaded) {
+      passwordInput.value = "";
+    }
+  } catch {
+    showLoginError("Unable to reach the login service. Please check your connection.");
+  } finally {
+    isSubmitting = false;
+    loginSubmitBtn.disabled = false;
+    loginSubmitBtn.textContent = originalLabel;
+  }
 });
 
 filterForm.addEventListener("submit", (e) => {
@@ -168,10 +222,16 @@ nextPageBtn.addEventListener("click", () => {
 });
 
 logoutBtn.addEventListener("click", async () => {
-  await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" });
+  await fetch("/api/admin/logout", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+  }).catch(() => {});
   dashView.hidden = true;
   loginView.hidden = false;
+  clearLoginError();
+  passwordInput.value = "";
 });
 
-// Check existing session on load
-loadVisits(1);
+// Check existing session on initial load
+loadVisits(1, { silentOn401: true });
