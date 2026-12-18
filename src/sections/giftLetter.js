@@ -8,53 +8,30 @@ const CORNER_ROSE = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden
 const CORNER_BUTTERFLY = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 12 C8 5, 2 7, 4 12 C5 15, 9 16, 12 13 C15 16, 19 15, 20 12 C22 7, 16 5, 12 12 Z" fill="#DCC6F5" stroke="#E8B4A0" stroke-width="1"/></svg>`;
 
 /**
- * Chapter 6: Gift & Romantic Love Letter
- * - Gift box unwraps into a blush-pink silk-ribboned envelope with a rose-gold heart wax seal
- * - "A little letter, just for you ♡" + heartbeat seal -> opens flap, slides out ivory-pearl letter,
- *   then gracefully fades/moves the envelope away
- * - "27 December" date, corner roses/hearts/butterflies, floral watermark, paragraph-by-paragraph reveal,
- *   and animated signature with gently beating heart
+ * Chapter 6: A Letter for You
+ * - Starts with a centered blush-pink envelope and a glowing pink heart wax-seal button
+ * - Instruction: "Tap the heart to open your letter"
+ * - Next Chapter button is visible but disabled (and forward navigation locked) until
+ *   the letter-opening animation finishes
+ * - Preserves the original letter text verbatim
  */
-export function renderGiftLetter(container, { onNext }) {
+export function renderGiftLetter(container, { onNext, setForwardLocked }) {
   const { giftLetter } = CONFIG;
+
+  if (typeof setForwardLocked === "function") {
+    setForwardLocked(true);
+  }
 
   container.innerHTML = `
     <section class="chapter letter-chapter" aria-labelledby="gift-heading">
       <header class="chapter-header" data-reveal>
         <h1 id="gift-heading" class="chapter-title">
-          ${giftLetter.giftTitle} <span class="text-gradient">${giftLetter.giftAccent}</span>
+          A Letter <span class="text-gradient">for You</span>
         </h1>
-        <p id="gift-sub" class="chapter-subtitle">${giftLetter.giftHint}</p>
+        <p id="gift-sub" class="chapter-subtitle">Tap the heart to open your letter</p>
       </header>
 
-      <button id="gift-box-btn" type="button" class="gift-box-btn" data-reveal aria-label="${giftLetter.giftHint}">
-        <svg class="gift-svg" viewBox="0 0 110 100" aria-hidden="true">
-          <defs>
-            <linearGradient id="giftBaseGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#F8C8DC" />
-              <stop offset="100%" stop-color="#E8B4A0" />
-            </linearGradient>
-            <linearGradient id="giftLidGrad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#FFD8C2" />
-              <stop offset="100%" stop-color="#F8C8DC" />
-            </linearGradient>
-          </defs>
-          <rect x="16" y="38" width="78" height="54" rx="10" fill="url(#giftBaseGrad)" stroke="#F4D9A6" stroke-width="1.4" />
-          <rect x="48" y="38" width="14" height="54" fill="#F4D9A6" />
-          <g id="gift-lid-group">
-            <rect x="10" y="22" width="90" height="20" rx="7" fill="url(#giftLidGrad)" stroke="#F4D9A6" stroke-width="1.2" />
-            <rect x="48" y="22" width="14" height="20" fill="#F4D9A6" />
-            <path d="M55,22 C42,6 28,12 36,22 Z" fill="#F4D9A6" />
-            <path d="M55,22 C68,6 82,12 74,22 Z" fill="#F4D9A6" />
-          </g>
-        </svg>
-        <span class="pill-tag">
-          ${iconSvg(ICONS.Gift, 14)}
-          <span>${giftLetter.giftHint}</span>
-        </span>
-      </button>
-
-      <div id="envelope-stage" class="envelope-stage" hidden>
+      <div id="envelope-stage" class="envelope-stage">
         <div id="envelope-shell" class="blush-envelope">
           <div class="blush-env-back"></div>
           <div class="blush-env-flap"></div>
@@ -63,10 +40,15 @@ export function renderGiftLetter(container, { onNext }) {
           <span class="blush-env-floral blush-env-floral--l" aria-hidden="true">${CORNER_ROSE}</span>
           <span class="blush-env-floral blush-env-floral--r" aria-hidden="true">${CORNER_ROSE}</span>
 
-          <button id="wax-seal-btn" type="button" class="rosegold-wax-seal" aria-label="Open love letter">
-            ${iconSvg(ICONS.Heart, 26)}
+          <button
+            id="wax-seal-btn"
+            type="button"
+            class="rosegold-wax-seal pink-heart-seal"
+            aria-label="Tap the heart to open your letter"
+          >
+            ${iconSvg(ICONS.Heart, 28)}
           </button>
-          <span id="seal-hint-pill" class="blush-seal-caption font-script">${giftLetter.sealHint}</span>
+          <span id="seal-hint-pill" class="blush-seal-caption font-script">Tap the heart to open your letter</span>
         </div>
 
         <div class="letter-paper-wrap" id="letter-paper-wrap" hidden>
@@ -110,7 +92,7 @@ export function renderGiftLetter(container, { onNext }) {
           </article>
         </div>
 
-        <button id="letter-next" type="button" class="btn-primary btn-primary--pulse" hidden>
+        <button id="letter-next" type="button" class="btn-primary letter-next-btn" disabled>
           ${iconSvg(ICONS.Sparkles, 18)}
           <span>${giftLetter.cta}</span>
         </button>
@@ -118,10 +100,7 @@ export function renderGiftLetter(container, { onNext }) {
     </section>
   `;
 
-  const boxBtn = container.querySelector("#gift-box-btn");
-  const lidGroup = container.querySelector("#gift-lid-group");
   const subEl = container.querySelector("#gift-sub");
-  const envStage = container.querySelector("#envelope-stage");
   const envShell = container.querySelector("#envelope-shell");
   const sealBtn = container.querySelector("#wax-seal-btn");
   const sealHint = container.querySelector("#seal-hint-pill");
@@ -129,56 +108,27 @@ export function renderGiftLetter(container, { onNext }) {
   const paper = container.querySelector("#letter-paper");
   const nextBtn = container.querySelector("#letter-next");
 
-  let shakeTween = null;
-  if (!prefersReducedMotion()) {
-    shakeTween = gsap.to(boxBtn, {
-      rotation: 2.5,
-      duration: 0.14,
-      repeat: -1,
-      yoyo: true,
-      repeatDelay: 1.7,
-      ease: "sine.inOut",
-    });
-  }
-
-  let giftOpened = false;
-  boxBtn.addEventListener("click", () => {
-    if (giftOpened) return;
-    giftOpened = true;
-    haptic(22);
-    shakeTween?.kill();
-
-    confetti({
-      particleCount: 90,
-      spread: 80,
-      origin: { y: 0.55 },
-      colors: ["#F8C8DC", "#F4D9A6", "#FFF8F5", "#DCC6F5"],
-    });
-
-    const showEnvelope = () => {
-      boxBtn.hidden = true;
-      envStage.hidden = false;
-      subEl.textContent = giftLetter.sealHint;
-      if (!prefersReducedMotion()) {
-        gsap.fromTo(
-          envStage,
-          { opacity: 0, scale: 0.92 },
-          { opacity: 1, scale: 1, duration: 0.48, ease: "back.out(1.5)" }
-        );
-      }
-    };
-
-    if (prefersReducedMotion()) {
-      showEnvelope();
-      return;
-    }
-
-    gsap.timeline({ onComplete: showEnvelope })
-      .to(lidGroup, { y: -34, rotation: -14, opacity: 0, duration: 0.38 })
-      .to(boxBtn, { scale: 1.06, opacity: 0, duration: 0.22 }, "-=0.1");
-  });
-
   let envOpened = false;
+  let animFinished = false;
+  const sparkTweens = [];
+
+  const unlockNextButton = () => {
+    if (animFinished) return;
+    animFinished = true;
+    nextBtn.disabled = false;
+    nextBtn.classList.add("btn-primary--pulse", "is-unlocked");
+    if (typeof setForwardLocked === "function") {
+      setForwardLocked(false);
+    }
+    if (!prefersReducedMotion()) {
+      gsap.fromTo(
+        nextBtn,
+        { scale: 0.96 },
+        { scale: 1, duration: 0.4, ease: "back.out(1.6)" }
+      );
+    }
+  };
+
   const openEnvelope = () => {
     if (envOpened) return;
     envOpened = true;
@@ -187,17 +137,18 @@ export function renderGiftLetter(container, { onNext }) {
     subEl.textContent = "Read every word slowly ♡";
 
     confetti({
-      particleCount: 50,
-      spread: 60,
-      origin: { y: 0.45 },
-      colors: ["#F8C8DC", "#F4D9A6", "#E8B4A0"],
+      particleCount: 65,
+      spread: 70,
+      origin: { y: 0.48 },
+      colors: ["#F8C8DC", "#FF8FAB", "#F4D9A6", "#FFF8F5"],
     });
 
     if (!prefersReducedMotion()) {
       gsap.to([sealBtn, sealHint], {
-        scale: 1.22,
+        scale: 1.25,
         opacity: 0,
-        duration: 0.28,
+        duration: 0.3,
+        ease: "power2.out",
         onComplete: () => {
           sealBtn.hidden = true;
           sealHint.hidden = true;
@@ -213,19 +164,18 @@ export function renderGiftLetter(container, { onNext }) {
 
       if (prefersReducedMotion()) {
         envShell.hidden = true;
-        nextBtn.hidden = false;
+        unlockNextButton();
         return;
       }
 
       gsap.fromTo(
         paper,
-        { opacity: 0, y: 42 },
-        { opacity: 1, y: 0, duration: 0.65, ease: "power2.out" }
+        { opacity: 0, y: 56, scale: 0.96 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.7, ease: "power3.out" }
       );
 
-      // Gracefully move envelope away once letter rises
       gsap.to(envShell, {
-        y: -26,
+        y: -24,
         scale: 0.92,
         opacity: 0,
         duration: 0.55,
@@ -239,35 +189,30 @@ export function renderGiftLetter(container, { onNext }) {
       const lines = paper.querySelectorAll(".letter-line, .letter-signoff");
       gsap.fromTo(
         lines,
-        { opacity: 0, y: 14 },
+        { opacity: 0, y: 12 },
         {
           opacity: 1,
           y: 0,
-          stagger: 0.42,
-          duration: 0.5,
-          delay: 0.35,
+          stagger: 0.35,
+          duration: 0.48,
+          delay: 0.32,
           ease: "power2.out",
-          onComplete: () => {
-            nextBtn.hidden = false;
-            gsap.fromTo(
-              nextBtn,
-              { opacity: 0, y: 12, scale: 0.94 },
-              { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: "back.out(1.6)" }
-            );
-          },
+          onComplete: unlockNextButton,
         }
       );
 
       paperWrap.querySelectorAll(".lf-spark").forEach((sp, i) => {
-        gsap.to(sp, {
-          y: -10,
-          duration: 2.2 + i * 0.4,
-          repeat: -1,
-          yoyo: true,
-          ease: "sine.inOut",
-        });
+        sparkTweens.push(
+          gsap.to(sp, {
+            y: -10,
+            duration: 2.2 + i * 0.4,
+            repeat: -1,
+            yoyo: true,
+            ease: "sine.inOut",
+          })
+        );
       });
-    }, prefersReducedMotion() ? 40 : 450);
+    }, prefersReducedMotion() ? 40 : 460);
   };
 
   sealBtn.addEventListener("click", (e) => {
@@ -275,7 +220,15 @@ export function renderGiftLetter(container, { onNext }) {
     openEnvelope();
   });
   envShell.addEventListener("click", openEnvelope);
-  nextBtn.addEventListener("click", onNext);
+  nextBtn.addEventListener("click", () => {
+    if (!animFinished) return;
+    onNext();
+  });
 
-  return () => shakeTween?.kill();
+  return () => {
+    sparkTweens.forEach((t) => t?.kill());
+    if (typeof setForwardLocked === "function") {
+      setForwardLocked(false);
+    }
+  };
 }

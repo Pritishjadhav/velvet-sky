@@ -1733,17 +1733,34 @@
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 6;
-  width: 70px;
-  height: 70px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
   border: 2px solid #F4D9A6;
-  background: radial-gradient(circle at 35% 30%, #FFD8C2, #E8B4A0 55%, #C97C8B 100%);
-  color: #781c3f;
+  background: radial-gradient(circle at 35% 30%, #FFD6E0, #FF8FAB 55%, #D95D82 100%);
+  color: #FFF8F5;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 26px rgba(155, 65, 95, 0.48), 0 0 22px rgba(244, 217, 166, 0.65);
+  box-shadow: 0 8px 28px rgba(217, 93, 130, 0.5), 0 0 24px rgba(255, 143, 171, 0.72);
   cursor: pointer;
+}
+
+.pink-heart-seal svg {
+  fill: currentColor;
+  filter: drop-shadow(0 2px 6px rgba(120, 28, 63, 0.35));
+}
+
+.letter-next-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  filter: grayscale(0.25);
+  box-shadow: none;
+  transform: none;
+}
+
+.letter-next-btn.is-unlocked {
+  box-shadow: 0 0 26px rgba(255, 143, 171, 0.65), 0 8px 24px rgba(232, 180, 160, 0.45);
 }
 
 @media (prefers-reduced-motion: no-preference) {
