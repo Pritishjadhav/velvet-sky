@@ -1,4 +1,4 @@
-import { supabaseFetch } from "./_lib/supabase.js";
+import { parseSupabaseError, supabaseFetch } from "./_lib/supabase.js";
 
 function parseUserAgent(ua = "") {
   const s = String(ua);
@@ -90,11 +90,14 @@ export default async function handler(req, res) {
     });
 
     if (!dbRes.ok) {
+      const dbErr = await parseSupabaseError(dbRes);
+      console.error("[track] Supabase insert failed:", dbErr);
       return res.status(502).json({ error: "Failed to store visit" });
     }
 
     return res.status(201).json({ ok: true });
-  } catch {
+  } catch (err) {
+    console.error("[track] Unexpected error:", err?.message || "Unknown error");
     return res.status(500).json({ error: "Tracking error" });
   }
 }

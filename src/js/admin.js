@@ -27,6 +27,9 @@ const nextPageBtn = document.getElementById("btn-next-page");
 
 const refreshBtn = document.getElementById("btn-refresh");
 const logoutBtn = document.getElementById("btn-logout");
+const dashError = document.getElementById("dash-error");
+const dashErrorText = document.getElementById("dash-error-text");
+const retryDashBtn = document.getElementById("btn-retry-dash");
 
 let currentPage = 1;
 let totalPages = 1;
@@ -40,6 +43,20 @@ function showLoginError(message) {
 function clearLoginError() {
   loginError.textContent = "";
   loginError.hidden = true;
+}
+
+function showDashError(message) {
+  if (!dashError || !dashErrorText) return;
+  dashErrorText.textContent = message;
+  dashError.hidden = false;
+  dashError.style.display = "flex";
+}
+
+function clearDashError() {
+  if (!dashError || !dashErrorText) return;
+  dashErrorText.textContent = "";
+  dashError.hidden = true;
+  dashError.style.display = "none";
 }
 
 function escapeHtml(str) {
@@ -109,14 +126,15 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      if (!silentOn401) {
-        showLoginError(err.error || `Unable to load analytics (HTTP ${res.status}).`);
-      }
+      loginView.hidden = true;
+      dashView.hidden = false;
+      showDashError(err.error || `Unable to load analytics (HTTP ${res.status}).`);
       return false;
     }
 
     const data = await res.json();
 
+    clearDashError();
     loginView.hidden = true;
     dashView.hidden = false;
 
@@ -147,8 +165,10 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
     nextPageBtn.disabled = currentPage >= totalPages;
     return true;
   } catch {
-    if (!silentOn401) {
-      showLoginError("Network error while loading the dashboard. Please try again.");
+    if (!dashView.hidden || !silentOn401) {
+      loginView.hidden = true;
+      dashView.hidden = false;
+      showDashError("Network error while loading analytics. Please click Retry.");
     }
     return false;
   }
@@ -214,6 +234,7 @@ clearBtn.addEventListener("click", () => {
 });
 
 refreshBtn.addEventListener("click", () => loadVisits(currentPage));
+retryDashBtn?.addEventListener("click", () => loadVisits(currentPage));
 prevPageBtn.addEventListener("click", () => {
   if (currentPage > 1) loadVisits(currentPage - 1);
 });

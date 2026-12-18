@@ -1,5 +1,12 @@
 import { isAuthenticated } from "../_lib/auth.js";
-import { supabaseFetch } from "../_lib/supabase.js";
+import { parseSupabaseError, supabaseFetch } from "../_lib/supabase.js";
+
+function parseContentRangeTotal(headerValue) {
+  if (!headerValue || !headerValue.includes("/")) return 0;
+  const rawTotal = headerValue.split("/")[1];
+  const parsed = parseInt(rawTotal, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
 
 function buildFilterParams({ search, device, from, to }) {
   const params = [];
@@ -59,12 +66,14 @@ export default async function handler(req, res) {
     );
 
     if (!rowsRes.ok) {
+      const dbErr = await parseSupabaseError(rowsRes);
+      console.error("[admin/visits] Supabase rows query failed:", dbErr);
       return res.status(502).json({ error: "Failed to query visitor logs" });
     }
 
-    const visits = await rowsRes.json();
-    const contentRange = rowsRes.headers.get("content-range") || "0-0/0";
-    const filteredTotal = parseInt(contentRange.split("/")[1] || "0", 10) || 0;
+    const rawVisits = await rowsRes.json();
+    const visits = Array.isArray(rawVisits) ? rawVisits : [];
+    const filteredTotal = parseContentRangeTotal(rowsRes.headers.get("content-range")) || visits.length;
 
     // 2. Global summary stats (total, today, device breakdown, unique sessions)
     const todayStart = new Date();
@@ -80,12 +89,23 @@ export default async function handler(req, res) {
       ),
     ]);
 
-    const allRows = allStatsRes.ok ? await allStatsRes.json() : [];
+    if (!allStatsRes.ok) {
+      const dbErr = await parseSupabaseError(allStatsRes);
+      console.error("[admin/visits] Supabase summary query failed:", dbErr);
+      return res.status(502).json({ error: "Failed to load summary statistics" });
+    }
+    if (!todayRes.ok) {
+      const dbErr = await parseSupabaseError(todayRes);
+      console.error("[admin/visits] Supabase today-count query failed:", dbErr);
+    }
+
+    const rawAllRows = await allStatsRes.json();
+    const allRows = Array.isArray(rawAllRows) ? rawAllRows : [];
     const totalVisitors =
-      parseInt((allStatsRes.headers.get("content-range") || "0/0").split("/")[1] || "0", 10) ||
-      allRows.length;
-    const todayVisitors =
-      parseInt((todayRes.headers.get("content-range") || "0/0").split("/")[1] || "0", 10) || 0;
+      parseContentRangeTotal(allStatsRes.headers.get("content-range")) || allRows.length;
+    const todayVisitors = todayRes.ok
+      ? parseContentRangeTotal(todayRes.headers.get("content-range"))
+      : 0;
 
     const deviceBreakdown = { Mobile: 0, Desktop: 0, Tablet: 0 };
     const uniqueSessionSet = new Set();
@@ -109,7 +129,8 @@ export default async function handler(req, res) {
         totalPages: Math.max(1, Math.ceil(filteredTotal / limit)),
       },
     });
-  } catch {
+  } catch (err) {
+    console.error("[admin/visits] Unexpected error:", err?.message || "Unknown error");
     return res.status(500).json({ error: "Failed to load analytics" });
   }
 }
