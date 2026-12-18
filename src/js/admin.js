@@ -166,23 +166,27 @@ function renderSvgColumnChart(container, items, labelKey, emptyMsg) {
   }
   const max = Math.max(1, ...items.map((i) => i.count));
   const w = 520;
-  const h = 150;
-  const padB = 22;
-  const barW = Math.max(6, Math.floor((w - 20) / items.length) - 4);
-  const step = (w - 20) / items.length;
+  const h = 160;
+  const padL = 30;
+  const padR = 10;
+  const padT = 18;
+  const padB = 24;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+  const step = plotW / items.length;
+  const barW = Math.min(34, Math.max(6, Math.floor(step) - 6));
 
   const bars = items
     .map((item, idx) => {
-      const barH = Math.max(2, Math.round(((h - padB - 14) * item.count) / max));
-      const x = 10 + idx * step + (step - barW) / 2;
-      const y = h - padB - barH;
+      const barH = item.count > 0 ? Math.max(4, Math.round((plotH * item.count) / max)) : 0;
+      const x = padL + idx * step + (step - barW) / 2;
+      const y = padT + plotH - barH;
       const lbl = String(item[labelKey]).slice(-5);
       const showLbl = items.length <= 14 || idx % 3 === 0;
       return `
         <g>
-          <rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="3" fill="url(#vsBarGrad)">
-            <title>${escapeHtml(item[labelKey])}: ${item.count}</title>
-          </rect>
+          ${barH > 0 ? `<rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="4" fill="url(#vsBarGrad)"><title>${escapeHtml(item[labelKey])}: ${item.count}</title></rect>` : ""}
+          ${item.count > 0 && items.length <= 14 ? `<text x="${x + barW / 2}" y="${y - 4}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334155">${item.count}</text>` : ""}
           ${showLbl ? `<text x="${x + barW / 2}" y="${h - 6}" text-anchor="middle" font-size="9.5" fill="#64748b">${escapeHtml(lbl)}</text>` : ""}
         </g>`;
     })
@@ -196,6 +200,10 @@ function renderSvgColumnChart(container, items, labelKey, emptyMsg) {
           <stop offset="100%" stop-color="#6366f1" />
         </linearGradient>
       </defs>
+      <line x1="${padL}" y1="${padT}" x2="${w - padR}" y2="${padT}" stroke="#f1f5f9" stroke-width="1" />
+      <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="1" />
+      <text x="${padL - 5}" y="${padT + 4}" text-anchor="end" font-size="9.5" fill="#64748b">${max}</text>
+      <text x="${padL - 5}" y="${padT + plotH + 3}" text-anchor="end" font-size="9.5" fill="#64748b">0</text>
       ${bars}
     </svg>`;
 }
@@ -235,6 +243,7 @@ function renderCharts(charts = {}, summary = {}) {
     { name: "Playing", count: m.playing || 0 },
     { name: "Paused", count: m.paused || 0 },
     { name: "Muted", count: m.muted || 0 },
+    { name: "Ended", count: m.ended || 0 },
     { name: "Not Started", count: m.not_started || 0 },
   ];
   chartMusic.innerHTML = `
@@ -308,6 +317,7 @@ function openSessionDrawer(session) {
   drawerStatusPill.textContent = session.status || "Offline";
   drawerSessionId.textContent = session.session_id;
 
+  const isLegacy = Boolean(session.is_legacy);
   const chapters = Array.isArray(session.chapters_opened) ? session.chapters_opened : [];
   const events = Array.isArray(session.events) ? session.events : [];
 
@@ -318,7 +328,7 @@ function openSessionDrawer(session) {
         <div class="detail-item"><span>Entry Time</span><strong>${escapeHtml(formatDateTime(session.started_at))}</strong></div>
         <div class="detail-item"><span>Last Active</span><strong>${escapeHtml(formatDateTime(session.last_active_at))}</strong></div>
         <div class="detail-item"><span>Approx. Exit Time</span><strong>${session.ended_at ? escapeHtml(formatDateTime(session.ended_at)) : "Estimated (Active/Idle)"}</strong></div>
-        <div class="detail-item"><span>Total Duration</span><strong>${formatDuration(session.duration_sec)} · ${session.is_returning ? "Returning" : "New"}</strong></div>
+        <div class="detail-item"><span>Active Duration</span><strong>${isLegacy ? "Not Recorded (Legacy)" : `${formatDuration(session.duration_sec)} · ${session.is_returning ? "Returning" : "New"}`}</strong></div>
       </div>
     </section>
 
@@ -332,7 +342,7 @@ function openSessionDrawer(session) {
         <div class="detail-item"><span>Screen Resolution</span><strong>${escapeHtml(session.screen_resolution || "Not Available")}</strong></div>
         <div class="detail-item"><span>Language / Timezone</span><strong>${escapeHtml(session.language || "Not Available")} · ${escapeHtml(session.timezone || "Not Available")}</strong></div>
         <div class="detail-item"><span>Connection</span><strong>${escapeHtml(session.connection_type || "Not Available")}</strong></div>
-        <div class="detail-item"><span>Location &amp; Referrer</span><strong>${escapeHtml(formatLocation(session.city, session.region, session.country))} (${escapeHtml(session.referrer || "Direct")})</strong></div>
+        <div class="detail-item"><span>Approx. Location &amp; Referrer</span><strong>${escapeHtml(formatLocation(session.city, session.region, session.country))} (${escapeHtml(session.referrer || "Direct")})</strong></div>
       </div>
     </section>
 
@@ -340,9 +350,9 @@ function openSessionDrawer(session) {
       <h3>Engagement &amp; Music</h3>
       <div class="detail-grid">
         <div class="detail-item"><span>Current Chapter</span><strong>${escapeHtml(session.current_chapter || "gate")}</strong></div>
-        <div class="detail-item"><span>Completion</span><strong>${session.chapters_completed ?? 0}/8 (${session.completion_pct ?? 0}%)</strong></div>
-        <div class="detail-item"><span>Music Status</span><strong>${escapeHtml(session.music_status || "not_started")}</strong></div>
-        <div class="detail-item"><span>Music Listening</span><strong>${formatDuration(session.music_duration_sec || 0)}</strong></div>
+        <div class="detail-item"><span>Completion</span><strong>${isLegacy ? "Not Recorded" : `${session.chapters_completed ?? 0}/8 (${session.completion_pct ?? 0}%)`}</strong></div>
+        <div class="detail-item"><span>Music Status</span><strong>${isLegacy ? "Not Recorded" : escapeHtml(session.music_status || "not_started")}</strong></div>
+        <div class="detail-item"><span>Music Listening</span><strong>${isLegacy ? "Not Recorded" : formatDuration(session.music_duration_sec || 0)}</strong></div>
       </div>
     </section>
 
@@ -424,7 +434,11 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
     }
 
     const data = await res.json();
-    clearDashError();
+    if (data.migrationRequired) {
+      showDashError("Database migration required: run supabase/migration_v2_analytics.sql in Supabase SQL Editor to enable live sessions, duration, chapters, and music tracking.");
+    } else {
+      clearDashError();
+    }
     loginView.hidden = true;
     dashView.hidden = false;
     startAutoRefresh();
@@ -460,6 +474,7 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
     tbody.innerHTML = latestVisits
       .map((v) => {
         const st = (v.status || "Offline").toLowerCase();
+        const isLegacy = Boolean(v.is_legacy);
         return `
       <tr>
         <td><span class="status-pill status-pill--${st}">${escapeHtml(v.status || "Offline")}</span></td>
@@ -467,7 +482,7 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
           ${escapeHtml(formatDateTime(v.started_at))}
           <span class="cell-sub">Last: ${escapeHtml(formatDateTime(v.last_active_at))}</span>
         </td>
-        <td>${formatDuration(v.duration_sec)}</td>
+        <td>${isLegacy ? "Not Recorded" : formatDuration(v.duration_sec)}</td>
         <td><span class="badge-device">${getDeviceIconSvg(v.device_type)}${escapeHtml(v.device_type)}</span></td>
         <td class="device-model-cell">
           ${escapeHtml(v.device_model || "Unknown Model")}
@@ -480,10 +495,13 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
           <span class="cell-sub">Ref: ${escapeHtml(v.referrer || "Direct")}</span>
         </td>
         <td>
-          ${escapeHtml(v.current_chapter || "gate")} (${v.completion_pct ?? 0}%)
-          <div class="mini-progress"><span style="width:${v.completion_pct ?? 0}%"></span></div>
+          ${
+            isLegacy
+              ? `<span class="muted-meta">Not Recorded</span>`
+              : `${escapeHtml(v.current_chapter || "gate")} (${v.completion_pct ?? 0}%)<div class="mini-progress"><span style="width:${v.completion_pct ?? 0}%"></span></div>`
+          }
         </td>
-        <td>${escapeHtml(v.music_status || "not_started")}</td>
+        <td>${isLegacy ? `<span class="muted-meta">Not Recorded</span>` : escapeHtml(v.music_status || "not_started")}</td>
         <td>
           <button type="button" class="btn-view-details" data-session-id="${escapeHtml(v.session_id)}">View Details</button>
         </td>

@@ -110,6 +110,16 @@ class MusicController {
               this.audioEl = new Audio(CONFIG.audio.src);
               this.audioEl.loop = true;
               this.audioEl.volume = 0;
+              this.audioEl.addEventListener("ended", () => {
+                this.isPlaying = false;
+                this.syncUI("ended");
+              });
+              this.audioEl.addEventListener("pause", () => {
+                if (!this.isMuted && this.audioEl && !this.audioEl.ended) {
+                  this.isPlaying = false;
+                  this.syncUI("paused");
+                }
+              });
               await this.audioEl.play();
               this.isPlaying = true;
               this.usingSynth = false;
@@ -241,8 +251,14 @@ class MusicController {
     this.syncUI();
   }
 
-  syncUI() {
-    const status = this.isMuted ? "muted" : this.isPlaying ? "playing" : "paused";
+  getPlaybackStatus() {
+    if (this.isMuted) return "muted";
+    if (this.isPlaying) return "playing";
+    return "not_started";
+  }
+
+  syncUI(explicitStatus = null) {
+    const status = explicitStatus || (this.isMuted ? "muted" : this.isPlaying ? "playing" : "paused");
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("velvet-music-state", { detail: { status } }));
     }

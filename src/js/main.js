@@ -107,6 +107,9 @@ function bootstrap() {
       haptic([12, 20, 12]);
       return;
     }
+    if (clamped > currentChapter && CHAPTERS[currentChapter]) {
+      trackChapterComplete(CHAPTERS[currentChapter].id);
+    }
     if (typeof cleanupCurrent === "function") {
       cleanupCurrent();
       cleanupCurrent = null;

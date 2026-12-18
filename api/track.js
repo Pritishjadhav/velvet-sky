@@ -1,7 +1,8 @@
 import { formatFetchError, parseSupabaseError, supabaseFetch } from "./_lib/supabase.js";
 import { parseDeviceInfo } from "./_lib/device.js";
+import { extractVercelGeo } from "./_lib/geo.js";
 
-export { parseDeviceInfo };
+export { parseDeviceInfo, extractVercelGeo };
 
 const BOT_UA_PATTERN =
   /bot\b|crawler|spider|scraper|headless|headlesschrome|phantomjs|playwright|puppeteer|selenium|webdriver|cypress|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|statuscake|datadog|vercel|googlebot|bingbot|slurp|duckduckbot|baiduspider|yandexbot|sogou|exabot|facebot|facebookexternalhit|whatsapp|telegrambot|discordbot|slackbot|twitterbot|linkedinbot|pinterest|applebot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|ccbot|curl\/|wget\/|python-requests|axios\/|node-fetch|undici|go-http-client|java\/|monitoring|check_http/i;
@@ -11,31 +12,6 @@ export function isAutomatedOrBot(ua = "", body = {}) {
   if (!s) return true;
   if (body?.webdriver === true) return true;
   return BOT_UA_PATTERN.test(s);
-}
-
-function decodeGeoHeader(raw = "", maxLen = 80) {
-  const str = String(raw || "").trim();
-  if (!str) return "";
-  try {
-    return decodeURIComponent(str.replace(/\+/g, " ")).trim().slice(0, maxLen);
-  } catch {
-    return str.slice(0, maxLen);
-  }
-}
-
-export function extractVercelGeo(headers = {}) {
-  const country = decodeGeoHeader(headers["x-vercel-ip-country"], 64) || "Unknown";
-  const region = decodeGeoHeader(headers["x-vercel-ip-country-region"], 48) || "Unknown";
-  const cityOnly = decodeGeoHeader(headers["x-vercel-ip-city"], 80) || "Unknown";
-
-  let cityWithRegion = cityOnly;
-  if (cityOnly !== "Unknown" && region !== "Unknown" && region.toLowerCase() !== cityOnly.toLowerCase()) {
-    cityWithRegion = `${cityOnly}, ${region}`.slice(0, 80);
-  } else if (cityOnly === "Unknown" && region !== "Unknown") {
-    cityWithRegion = region;
-  }
-
-  return { country, region, city: cityOnly, cityWithRegion };
 }
 
 function cleanReferrer(raw = "") {
@@ -106,6 +82,7 @@ export default async function handler(req, res) {
 
     // 1. Upsert full session telemetry when session_id is present
     let sessionOk = true;
+    let migrationRequired = false;
     if (session_id) {
       const chapters = sanitizeChapters(body.chapters_opened);
       const completedCount = Math.max(
@@ -116,7 +93,7 @@ export default async function handler(req, res) {
         0,
         Math.min(100, Math.round(Number(body.completion_pct) ?? (completedCount / 8) * 100))
       );
-      const musicStatus = ["playing", "paused", "muted", "not_started"].includes(body.music_status)
+      const musicStatus = ["playing", "paused", "muted", "ended", "not_started"].includes(body.music_status)
         ? body.music_status
         : "not_started";
 
@@ -159,7 +136,9 @@ export default async function handler(req, res) {
       if (!sessRes.ok) {
         const sessErr = await parseSupabaseError(sessRes);
         const missingTable = sessErr.code === "PGRST205" || sessErr.code === "42P01";
-        if (!missingTable) {
+        if (missingTable) {
+          migrationRequired = true;
+        } else {
           sessionOk = false;
           console.error("[track] Supabase session upsert failed:", sessErr);
         }
@@ -217,7 +196,7 @@ export default async function handler(req, res) {
       return res.status(502).json({ error: "Failed to store session" });
     }
 
-    return res.status(201).json({ ok: true });
+    return res.status(201).json({ ok: true, ...(migrationRequired ? { migrationRequired: true } : {}) });
   } catch (err) {
     const diag = err?.diagnostic || formatFetchError(err);
     console.error("[track] Unexpected error:", diag);

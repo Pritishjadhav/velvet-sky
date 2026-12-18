@@ -3,7 +3,7 @@ const VISITOR_KEY = "vs_returning_visitor";
 const OPTOUT_KEY = "vs_analytics_optout";
 const COOLDOWN_KEY = "vs_track_cooldown_until";
 const COOLDOWN_MS = 60_000;
-const HEARTBEAT_MS = 20_000;
+const HEARTBEAT_MS = 15_000;
 
 function isPrivacyOptOut() {
   if (typeof navigator === "undefined") return true;
@@ -229,15 +229,7 @@ function pushEvent(type, label, chapter = state.currentChapter) {
   }
 }
 
-async function ensureInitialized(entryPage) {
-  if (state.initialized) return;
-  state.initialized = true;
-  state.sessionId = getOrCreateSessionId();
-  state.isReturning = detectReturning();
-  state.entryPage = entryPage || "/";
-  state.lastTickMs = Date.now();
-  state.clientHints = await getClientHints();
-
+if (typeof window !== "undefined") {
   window.addEventListener("velvet-music-state", (e) => {
     flushTiming();
     const nextStatus = e?.detail?.status || "paused";
@@ -246,6 +238,16 @@ async function ensureInitialized(entryPage) {
       pushEvent(`music_${nextStatus}`, `Music ${nextStatus}`);
     }
   });
+}
+
+async function ensureInitialized(entryPage) {
+  if (state.initialized) return;
+  state.initialized = true;
+  state.sessionId = getOrCreateSessionId();
+  state.isReturning = detectReturning();
+  state.entryPage = entryPage || "/";
+  state.lastTickMs = Date.now();
+  state.clientHints = await getClientHints();
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
@@ -308,6 +310,9 @@ export function trackChapterComplete(chapterId) {
     }
     if (chapterId === "finale") {
       pushEvent("experience_completed", "Completed Full Experience", chapterId);
+    }
+    if (state.sentStart) {
+      sendTelemetry("event", chapterId === "gate" ? "/" : `/chapter/${chapterId}`);
     }
   }
 }
