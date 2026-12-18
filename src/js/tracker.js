@@ -42,19 +42,28 @@ function setCooldown() {
   }
 }
 
+function generateFallbackUuid() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+let inMemorySessionId = null;
+
 function getOrCreateSessionId() {
   try {
     let id = sessionStorage.getItem(SESSION_KEY);
     if (!id) {
-      id =
-        typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      id = generateFallbackUuid();
       sessionStorage.setItem(SESSION_KEY, id);
     }
     return id;
   } catch {
-    return null;
+    if (!inMemorySessionId) {
+      inMemorySessionId = generateFallbackUuid();
+    }
+    return inMemorySessionId;
   }
 }
 
@@ -84,12 +93,13 @@ async function getClientHints() {
     if (!hints) return null;
     const brands = Array.isArray(hints.fullVersionList) ? hints.fullVersionList : [];
     const preferred =
-      brands.find((b) => /Edge|Opera|Samsung|Chrome/i.test(b.brand)) ||
+      brands.find((b) => /Brave|Edge|Opera|Samsung|Chrome/i.test(b.brand)) ||
       brands.find((b) => !/Not.?A.?Brand/i.test(b.brand));
     return {
       model: hints.model ? String(hints.model).slice(0, 80) : "",
       platform: hints.platform ? String(hints.platform).slice(0, 40) : "",
       platformVersion: hints.platformVersion ? String(hints.platformVersion).slice(0, 32) : "",
+      browserBrand: preferred?.brand ? String(preferred.brand).slice(0, 40) : "",
       browserVersion: preferred?.version ? String(preferred.version).slice(0, 32) : "",
       mobile: typeof uaData.mobile === "boolean" ? uaData.mobile : undefined,
     };

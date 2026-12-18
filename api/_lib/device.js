@@ -164,7 +164,11 @@ export function parseDeviceInfo(ua = "", clientHints = {}) {
   // 3. Browser Name + Version
   let browser = "Other";
   const hintBrowserVer = majorMinor(hints.browserVersion);
-  if (/Edg\/|EdgA\/|EdgiOS\//i.test(s)) {
+  const hintBrand = String(hints.browserBrand || "").trim();
+  if (/Brave/i.test(hintBrand) || /Brave/i.test(s)) {
+    const v = hintBrowserVer || majorMinor(s.match(/Chrome\/(\d+(?:\.\d+)?)/i)?.[1]);
+    browser = v ? `Brave ${v}` : "Brave";
+  } else if (/Edg\/|EdgA\/|EdgiOS\//i.test(s)) {
     const v = hintBrowserVer || majorMinor(s.match(/Edg(?:A|iOS)?\/(\d+(?:\.\d+)?)/i)?.[1]);
     browser = v ? `Edge ${v}` : "Edge";
   } else if (/SamsungBrowser/i.test(s)) {
