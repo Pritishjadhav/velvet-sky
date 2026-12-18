@@ -337,13 +337,13 @@ body[data-chapter="7"] .pill-tag {
 
 .floating-header {
   pointer-events: auto;
-  width: min(100%, 420px);
+  width: min(100%, 520px);
   border-radius: var(--radius-pill);
-  padding: 4px 8px;
+  padding: 6px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-1);
+  gap: 10px;
 }
 
 .pill-icon-btn {
@@ -378,64 +378,94 @@ body[data-chapter="7"] .pill-tag {
   cursor: pointer;
 }
 
-/* 8-Step Progress Constellation */
-.progress-nav {
+/* Minimal Journey Completion Progress Indicator */
+.journey-progress {
   flex: 1 1 auto;
+  min-width: 0;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  gap: 5px;
+  padding: 2px 6px;
 }
 
-.progress-dots {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.journey-top-row {
   display: flex;
   align-items: center;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.progress-dot-btn {
-  width: 24px;
-  height: 48px;
+.journey-label-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 0;
   border: 0;
   background: transparent;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  color: #fff5f8;
+  font: inherit;
+  font-size: clamp(0.76rem, 2.2vw, 0.85rem);
+  font-weight: 500;
+  letter-spacing: 0.02em;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.progress-dot-pip {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  opacity: 0.4;
-  transition: transform 0.3s ease, opacity 0.3s ease, background 0.3s ease;
-}
-
-.progress-dot-star {
-  display: none;
-  color: var(--gold);
-  filter: drop-shadow(0 0 8px rgba(255, 210, 122, 0.9));
-}
-
-.progress-dot-btn.is-done .progress-dot-pip {
-  background: var(--rose);
-  opacity: 0.85;
-}
-
-.progress-dot-btn[aria-current="step"] .progress-dot-pip {
-  display: none;
-}
-
-.progress-dot-btn[aria-current="step"] .progress-dot-star {
+.journey-heart {
   display: inline-flex;
+  color: #ff8fab;
+  filter: drop-shadow(0 0 6px rgba(255, 143, 171, 0.55));
+  transition: transform 0.3s ease;
+}
+
+.journey-progress.is-completed .journey-heart {
+  color: #ff7597;
+  animation: journeyHeartBeat 1.5s ease-in-out infinite;
+}
+
+.journey-progress.is-completed .journey-label {
+  background: linear-gradient(90deg, #ffd6e0, #ffd27a, #ffb3c6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 600;
+}
+
+@keyframes journeyHeartBeat {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.22); }
+  45% { transform: scale(0.98); }
+  65% { transform: scale(1.15); }
+}
+
+.journey-pct {
+  font-size: clamp(0.74rem, 2.1vw, 0.82rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #ffd6e0;
+  flex-shrink: 0;
+}
+
+.journey-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 232, 240, 0.16);
+  overflow: hidden;
+}
+
+.journey-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffb3c6 0%, #ff7597 55%, #ffd27a 100%);
+  box-shadow: 0 0 10px rgba(255, 143, 171, 0.5);
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (max-width: 400px) {
-  .progress-dot-btn { width: 18px; }
+  .floating-header { padding: 4px 6px; gap: 6px; }
+  .pill-icon-btn { min-width: 42px; min-height: 42px; }
 }
 
 .stage-main {
@@ -462,16 +492,12 @@ body[data-chapter="7"] .pill-tag {
   margin: 0 auto;
 }
 
-.floating-header-wrap.is-gate-only {
-  justify-content: flex-end;
-}
-
 .floating-header-wrap.is-gate-only .floating-header {
-  width: auto;
-  padding: 4px;
+  width: min(100%, 460px);
+  padding: 6px 10px;
 }
 
-.progress-nav[hidden] {
+.pill-icon-btn[hidden] {
   display: none;
 }
 

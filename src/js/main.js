@@ -49,9 +49,18 @@ function bootstrap() {
   const sceneLayer = document.getElementById("scene-layer");
   const stageMain = document.getElementById("stage-main");
   const backBtn = document.getElementById("btn-back");
-  const dotsList = document.getElementById("progress-dots");
   const musicBtn = document.getElementById("btn-music");
   const eggDialog = document.getElementById("easter-egg-dialog");
+  const journeyWrap = document.getElementById("journey-progress");
+  const journeyHeartBtn = document.getElementById("journey-heart-btn");
+  const journeyHeartIcon = document.getElementById("journey-heart-icon");
+  const journeyLabel = document.getElementById("journey-label");
+  const journeyPctEl = document.getElementById("journey-pct");
+  const journeyFill = document.getElementById("journey-fill");
+
+  if (journeyHeartIcon) {
+    journeyHeartIcon.innerHTML = iconSvg(ICONS.Heart, 14);
+  }
 
   backBtn.innerHTML = iconSvg(ICONS.ChevronLeft, 20);
   document.getElementById("lightbox-close").innerHTML = iconSvg(ICONS.X, 18);
@@ -81,25 +90,71 @@ function bootstrap() {
   music.initAutoplay();
   initAmbient();
 
-  // Build 7-step progress constellation for Chapters 1..7
-  dotsList.innerHTML = CHAPTERS.slice(1)
-    .map(
-      (ch, i) => `
-    <li>
-      <button
-        type="button"
-        class="progress-dot-btn"
-        data-chapter-idx="${i + 1}"
-        aria-label="Go to ${ch.label}"
-      >
-        <span class="progress-dot-pip" aria-hidden="true"></span>
-        <span class="progress-dot-star" aria-hidden="true">${iconSvg(ICONS.Star, 14)}</span>
-      </button>
-    </li>`
-    )
-    .join("");
+  const COMPLETED_STORAGE_KEY = "vs_completed_chapters";
+  const validChapterIds = new Set(CHAPTERS.map((c) => c.id));
+  const completedChapters = new Set();
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(COMPLETED_STORAGE_KEY) || "[]");
+    if (Array.isArray(saved)) {
+      saved.forEach((id) => {
+        if (validChapterIds.has(id)) completedChapters.add(id);
+      });
+    }
+  } catch {
+    // Ignore storage errors
+  }
 
-  const dotBtns = dotsList.querySelectorAll(".progress-dot-btn");
+  let displayedPct = 0;
+  let pctAnimFrame = null;
+
+  const renderJourneyProgress = (animate = true) => {
+    const targetPct = Math.min(100, Math.round((completedChapters.size / CHAPTERS.length) * 100));
+    if (journeyFill) journeyFill.style.width = `${targetPct}%`;
+    if (journeyWrap) {
+      journeyWrap.setAttribute("aria-valuenow", String(targetPct));
+      journeyWrap.classList.toggle("is-completed", targetPct >= 100);
+    }
+    if (journeyLabel) {
+      journeyLabel.textContent = targetPct >= 100 ? "Journey Completed ♡" : "Your Journey";
+    }
+
+    if (!animate || !journeyPctEl) {
+      displayedPct = targetPct;
+      if (journeyPctEl) journeyPctEl.textContent = `${targetPct}%`;
+      return;
+    }
+
+    if (pctAnimFrame) cancelAnimationFrame(pctAnimFrame);
+    const startPct = displayedPct;
+    const startTime = performance.now();
+    const duration = 420;
+    const step = (now) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      displayedPct = Math.round(startPct + (targetPct - startPct) * eased);
+      journeyPctEl.textContent = `${displayedPct}%`;
+      if (t < 1) {
+        pctAnimFrame = requestAnimationFrame(step);
+      } else {
+        displayedPct = targetPct;
+        journeyPctEl.textContent = `${targetPct}%`;
+      }
+    };
+    pctAnimFrame = requestAnimationFrame(step);
+  };
+
+  const markChapterDone = (chapterId) => {
+    if (!validChapterIds.has(chapterId) || completedChapters.has(chapterId)) return;
+    completedChapters.add(chapterId);
+    try {
+      sessionStorage.setItem(COMPLETED_STORAGE_KEY, JSON.stringify([...completedChapters]));
+    } catch {
+      // Ignore storage errors
+    }
+    renderJourneyProgress(true);
+  };
+
+  renderJourneyProgress(false);
 
   const goToChapter = (idx) => {
     const clamped = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
@@ -108,6 +163,7 @@ function bootstrap() {
       return;
     }
     if (clamped > currentChapter && CHAPTERS[currentChapter]) {
+      markChapterDone(CHAPTERS[currentChapter].id);
       trackChapterComplete(CHAPTERS[currentChapter].id);
     }
     if (typeof cleanupCurrent === "function") {
@@ -124,13 +180,6 @@ function bootstrap() {
     header.classList.toggle("is-gate-only", isGate);
     header.hidden = false;
     backBtn.hidden = isGate;
-    dotsList.closest(".progress-nav").hidden = isGate;
-
-    dotBtns.forEach((btn) => {
-      const chIdx = Number(btn.dataset.chapterIdx);
-      btn.setAttribute("aria-current", chIdx === currentChapter ? "step" : "false");
-      btn.classList.toggle("is-done", chIdx < currentChapter);
-    });
 
     const ch = CHAPTERS[currentChapter];
     document.title = `${ch.label} · ${CONFIG.siteName}`;
@@ -138,6 +187,7 @@ function bootstrap() {
 
     const maybeCleanup = ch.render(stageContainer, {
       onNext: () => {
+        markChapterDone(ch.id);
         trackChapterComplete(ch.id);
         forwardLocked = false;
         goToChapter(currentChapter + 1);
@@ -183,12 +233,10 @@ function bootstrap() {
     },
   });
 
-  // Easter egg: tapping the active star 5 times
+  // Easter egg: tapping the journey heart 5 times
   let taps = 0;
   let resetTimer = null;
-  dotsList.addEventListener("click", (e) => {
-    const btn = e.target.closest(".progress-dot-btn");
-    if (!btn || btn.getAttribute("aria-current") !== "step") return;
+  journeyHeartBtn?.addEventListener("click", () => {
     taps += 1;
     clearTimeout(resetTimer);
     resetTimer = setTimeout(() => { taps = 0; }, 1800);
@@ -241,6 +289,7 @@ function bootstrap() {
       );
       if (!card) return;
       if (card.matches("[data-celebrate], #btn-celebrate")) {
+        markChapterDone("finale");
         trackChapterComplete("finale");
         trackInteraction("experience_completed", "Triggered Celebrate Now Fireworks");
       } else {

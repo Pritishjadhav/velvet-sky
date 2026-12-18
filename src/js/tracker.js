@@ -173,16 +173,33 @@ function flushTiming() {
   }
 }
 
+function getSavedCompletedChapters() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem("vs_completed_chapters") || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
 function buildPayload(kind, pagePath = "/") {
   flushTiming();
-  const chaptersArr = [...state.chapters.values()].map((c) => ({
-    id: c.id,
-    label: c.label,
-    entered_at: c.enteredAt,
-    completed_at: c.completedAt,
-    time_spent_sec: Math.round(c.timeSpentMs / 1000),
-  }));
-  const completedCount = chaptersArr.filter((c) => c.completed_at).length;
+  const savedCompleted = new Set(getSavedCompletedChapters());
+  const chaptersArr = [...state.chapters.values()].map((c) => {
+    const completedAt = c.completedAt || (savedCompleted.has(c.id) ? c.enteredAt : null);
+    return {
+      id: c.id,
+      label: c.label,
+      entered_at: c.enteredAt,
+      completed_at: completedAt,
+      time_spent_sec: Math.round(c.timeSpentMs / 1000),
+    };
+  });
+  const completedIds = new Set([
+    ...savedCompleted,
+    ...chaptersArr.filter((c) => c.completed_at).map((c) => c.id),
+  ]);
+  const completedCount = completedIds.size;
   const completionPct = Math.min(100, Math.round((completedCount / 8) * 100));
   const ctx = getBrowserContext();
 

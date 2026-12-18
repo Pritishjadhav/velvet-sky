@@ -70,8 +70,8 @@
 
     <!-- App Shell -->
     <div id="app-shell" class="app-shell">
-      <!-- Slim Centered Floating Glass Pill Header (Back + 7-Step Progress + Music) -->
-      <header id="site-header" class="floating-header-wrap" hidden>
+      <!-- Compact Glass Header (Back + Journey Completion Progress + Music) -->
+      <header id="site-header" class="floating-header-wrap">
         <div class="floating-header glass-surface">
           <button
             id="btn-back"
@@ -80,9 +80,31 @@
             aria-label="Go to previous chapter"
           ></button>
 
-          <nav class="progress-nav" aria-label="Story chapters">
-            <ol id="progress-dots" class="progress-dots"></ol>
-          </nav>
+          <div
+            id="journey-progress"
+            class="journey-progress"
+            role="progressbar"
+            aria-label="Your Journey completion"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <div class="journey-top-row">
+              <button
+                id="journey-heart-btn"
+                type="button"
+                class="journey-label-btn"
+                aria-label="Your Journey progress"
+              >
+                <span id="journey-heart-icon" class="journey-heart" aria-hidden="true"></span>
+                <span id="journey-label" class="journey-label">Your Journey</span>
+              </button>
+              <span id="journey-pct" class="journey-pct">0%</span>
+            </div>
+            <div class="journey-track">
+              <div id="journey-fill" class="journey-fill" style="width: 0%"></div>
+            </div>
+          </div>
 
           <button
             id="btn-music"
