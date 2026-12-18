@@ -35,6 +35,24 @@ let currentPage = 1;
 let totalPages = 1;
 let isSubmitting = false;
 let isLoadingVisits = false;
+let autoRefreshTimer = null;
+const AUTO_REFRESH_MS = 30_000;
+
+function startAutoRefresh() {
+  stopAutoRefresh();
+  autoRefreshTimer = window.setInterval(() => {
+    if (!dashView.hidden && document.visibilityState === "visible" && !isLoadingVisits) {
+      loadVisits(currentPage, { silentOn401: true });
+    }
+  }, AUTO_REFRESH_MS);
+}
+
+function stopAutoRefresh() {
+  if (autoRefreshTimer !== null) {
+    window.clearInterval(autoRefreshTimer);
+    autoRefreshTimer = null;
+  }
+}
 
 function showLoginError(message) {
   loginError.textContent = message;
@@ -70,17 +88,31 @@ function escapeHtml(str) {
 
 function formatDateTime(iso) {
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    const formatted = new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
       year: "numeric",
       month: "short",
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
+      hour12: true,
     }).format(new Date(iso));
+    return `${formatted} IST`;
   } catch {
     return iso;
   }
+}
+
+function formatLocation(city, country) {
+  const c = String(city || "").trim();
+  const co = String(country || "").trim();
+  const hasCity = c && c !== "Unknown";
+  const hasCountry = co && co !== "Unknown";
+  if (hasCity && hasCountry) return `${c}, ${co}`;
+  if (hasCity) return c;
+  if (hasCountry) return co;
+  return "Unknown";
 }
 
 function renderDeviceBreakdown(breakdown = {}) {
@@ -121,6 +153,7 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
     });
 
     if (res.status === 401) {
+      stopAutoRefresh();
       dashView.hidden = true;
       loginView.hidden = false;
       if (!silentOn401) {
@@ -143,6 +176,7 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
     clearDashError();
     loginView.hidden = true;
     dashView.hidden = false;
+    startAutoRefresh();
 
     kpiTotal.textContent = String(data.summary?.totalVisitors ?? 0);
     kpiToday.textContent = String(data.summary?.todayVisitors ?? 0);
@@ -158,7 +192,7 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
         <td>${escapeHtml(formatDateTime(v.visited_at))}</td>
         <td><span class="badge-device">${escapeHtml(v.device_type)}</span></td>
         <td>${escapeHtml(v.browser)} · ${escapeHtml(v.os)}</td>
-        <td>${escapeHtml(v.city)}, ${escapeHtml(v.country)}</td>
+        <td>${escapeHtml(formatLocation(v.city, v.country))}</td>
         <td>${escapeHtml(v.page_path)}</td>
         <td>${escapeHtml(v.referrer)}</td>
       </tr>`
@@ -253,6 +287,7 @@ nextPageBtn.addEventListener("click", () => {
 });
 
 logoutBtn.addEventListener("click", async () => {
+  stopAutoRefresh();
   await fetch("/api/admin/logout", {
     method: "POST",
     credentials: "same-origin",

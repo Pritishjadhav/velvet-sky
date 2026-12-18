@@ -79,9 +79,11 @@ export default async function handler(req, res) {
     const visits = Array.isArray(rawVisits) ? rawVisits : [];
     const filteredTotal = parseContentRangeTotal(rowsRes.headers.get("content-range")) || visits.length;
 
-    // 2. Global summary stats (total, today, device breakdown, unique sessions)
-    const todayStart = new Date();
-    todayStart.setUTCHours(0, 0, 0, 0);
+    // 2. Global summary stats (total, today in IST UTC+05:30, device breakdown, unique sessions)
+    const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+    const nowIst = new Date(Date.now() + IST_OFFSET_MS);
+    nowIst.setUTCHours(0, 0, 0, 0);
+    const todayStart = new Date(nowIst.getTime() - IST_OFFSET_MS);
 
     const [allStatsRes, todayRes] = await Promise.all([
       supabaseFetch("visitor_logs?select=device_type,session_id", {

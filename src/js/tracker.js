@@ -1,6 +1,22 @@
 const SESSION_KEY = "vs_visit_session";
+const TRACKED_PATHS_KEY = "vs_tracked_paths";
 const COOLDOWN_KEY = "vs_track_cooldown_until";
 const COOLDOWN_MS = 60_000;
+
+function isPrivacyOptOut() {
+  if (typeof navigator === "undefined") return true;
+  if (navigator.doNotTrack === "1" || window.doNotTrack === "1") return true;
+  if (navigator.globalPrivacyControl === true) return true;
+  return false;
+}
+
+function isAutomatedBrowser() {
+  if (typeof navigator === "undefined") return true;
+  if (navigator.webdriver === true) return true;
+  return /HeadlessChrome|PhantomJS|Playwright|Puppeteer|Selenium|WebDriver|Lighthouse|bot\b|crawler|spider/i.test(
+    navigator.userAgent || ""
+  );
+}
 
 function isInCooldown() {
   try {
@@ -19,13 +35,6 @@ function setCooldown() {
   }
 }
 
-function isPrivacyOptOut() {
-  if (typeof navigator === "undefined") return true;
-  if (navigator.doNotTrack === "1" || window.doNotTrack === "1") return true;
-  if (navigator.globalPrivacyControl === true) return true;
-  return false;
-}
-
 function getSessionId() {
   try {
     let id = sessionStorage.getItem(SESSION_KEY);
@@ -42,12 +51,41 @@ function getSessionId() {
   }
 }
 
+function hasAlreadyTrackedPath(pagePath) {
+  try {
+    const raw = sessionStorage.getItem(TRACKED_PATHS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) && list.includes(pagePath);
+  } catch {
+    return false;
+  }
+}
+
+function markPathTracked(pagePath) {
+  try {
+    const raw = sessionStorage.getItem(TRACKED_PATHS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    const next = Array.isArray(list) ? list : [];
+    if (!next.includes(pagePath)) {
+      next.push(pagePath);
+      sessionStorage.setItem(TRACKED_PATHS_KEY, JSON.stringify(next.slice(-30)));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 /**
  * Non-blocking, privacy-respecting page/chapter visit tracker.
- * Sends zero PII and silently ignores offline/local dev errors.
+ * Excludes /admin, automated browsers, and duplicate session page views.
  */
 export function trackPageView(pagePath = "/") {
-  if (isPrivacyOptOut() || isInCooldown()) return;
+  if (typeof window === "undefined") return;
+  if (window.location.pathname.startsWith("/admin") || String(pagePath).startsWith("/admin")) return;
+  if (isPrivacyOptOut() || isAutomatedBrowser() || isInCooldown()) return;
+  if (hasAlreadyTrackedPath(pagePath)) return;
+
+  markPathTracked(pagePath);
 
   try {
     const payload = JSON.stringify({

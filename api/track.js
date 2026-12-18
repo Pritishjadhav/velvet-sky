@@ -1,34 +1,72 @@
 import { formatFetchError, parseSupabaseError, supabaseFetch } from "./_lib/supabase.js";
 
-function parseUserAgent(ua = "") {
+const BOT_UA_PATTERN =
+  /bot\b|crawler|spider|scraper|headless|headlesschrome|phantomjs|playwright|puppeteer|selenium|webdriver|cypress|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|statuscake|datadog|vercel|googlebot|bingbot|slurp|duckduckbot|baiduspider|yandexbot|sogou|exabot|facebot|facebookexternalhit|whatsapp|telegrambot|discordbot|slackbot|twitterbot|linkedinbot|pinterest|applebot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|ccbot|curl\/|wget\/|python-requests|axios\/|node-fetch|undici|go-http-client|java\/|monitoring|check_http/i;
+
+export function isAutomatedOrBot(ua = "", body = {}) {
+  const s = String(ua || "").trim();
+  if (!s) return true;
+  if (body?.webdriver === true) return true;
+  return BOT_UA_PATTERN.test(s);
+}
+
+export function parseUserAgent(ua = "") {
   const s = String(ua);
 
   // Device category
   let device_type = "Desktop";
   if (/iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(s)) {
     device_type = "Tablet";
-  } else if (/Mobile|iPhone|iPod|Android.*Mobile|BlackBerry|IEMobile|Opera Mini/i.test(s)) {
+  } else if (/Mobile|iPhone|iPod|Android.*Mobile|BlackBerry|IEMobile|Opera Mini|FxiOS|CriOS|EdgiOS/i.test(s)) {
     device_type = "Mobile";
   }
 
-  // OS
+  // OS (check iPhone/iPad/iPod before Mac OS X because iOS UAs include "like Mac OS X")
   let os = "Other";
   if (/iPhone|iPad|iPod/i.test(s)) os = "iOS";
   else if (/Android/i.test(s)) os = "Android";
+  else if (/Windows NT|Windows/i.test(s)) os = "Windows";
   else if (/Mac OS X|Macintosh/i.test(s)) os = "macOS";
-  else if (/Windows/i.test(s)) os = "Windows";
-  else if (/Linux/i.test(s)) os = "Linux";
+  else if (/CrOS/i.test(s)) os = "ChromeOS";
+  else if (/Linux|X11/i.test(s)) os = "Linux";
 
-  // Browser
+  // Browser (check specific browsers before Chrome/Safari tokens)
   let browser = "Other";
-  if (/Edg\//i.test(s)) browser = "Edge";
+  if (/Edg\/|EdgA\/|EdgiOS\//i.test(s)) browser = "Edge";
   else if (/SamsungBrowser/i.test(s)) browser = "Samsung Internet";
   else if (/OPR\/|Opera/i.test(s)) browser = "Opera";
-  else if (/Firefox\//i.test(s)) browser = "Firefox";
-  else if (/CriOS|Chrome\//i.test(s)) browser = "Chrome";
+  else if (/Firefox\/|FxiOS\//i.test(s)) browser = "Firefox";
+  else if (/CriOS\/|Chrome\//i.test(s)) browser = "Chrome";
   else if (/Safari\//i.test(s)) browser = "Safari";
 
   return { device_type, browser, os };
+}
+
+function decodeGeoHeader(raw = "", maxLen = 80) {
+  const str = String(raw || "").trim();
+  if (!str) return "";
+  try {
+    return decodeURIComponent(str.replace(/\+/g, " ")).trim().slice(0, maxLen);
+  } catch {
+    return str.slice(0, maxLen);
+  }
+}
+
+export function extractVercelGeo(headers = {}) {
+  const country = decodeGeoHeader(headers["x-vercel-ip-country"], 64) || "Unknown";
+  const region = decodeGeoHeader(headers["x-vercel-ip-country-region"], 48);
+  const cityOnly = decodeGeoHeader(headers["x-vercel-ip-city"], 80);
+
+  let city = "Unknown";
+  if (cityOnly && region && region.toLowerCase() !== cityOnly.toLowerCase()) {
+    city = `${cityOnly}, ${region}`.slice(0, 80);
+  } else if (cityOnly) {
+    city = cityOnly;
+  } else if (region) {
+    city = region;
+  }
+
+  return { country, city };
 }
 
 function cleanReferrer(raw = "") {
@@ -55,23 +93,19 @@ export default async function handler(req, res) {
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const page_path = String(body.page_path || "/").slice(0, 160);
+    const ua = req.headers["user-agent"] || "";
+
+    // Exclude admin dashboard visits and automated bots/crawlers/tests
+    if (page_path.startsWith("/admin") || isAutomatedOrBot(ua, body)) {
+      return res.status(204).end();
+    }
+
     const referrer = cleanReferrer(body.referrer);
     const session_id = body.session_id ? String(body.session_id).slice(0, 64) : null;
 
-    const { device_type, browser, os } = parseUserAgent(req.headers["user-agent"]);
-
-    // Approximate geo from Vercel Edge headers (never stores IP)
-    const rawCountry = req.headers["x-vercel-ip-country"] || "";
-    const rawCity = req.headers["x-vercel-ip-city"] || "";
-    const country = rawCountry ? String(rawCountry).slice(0, 64) : "Unknown";
-    let city = "Unknown";
-    if (rawCity) {
-      try {
-        city = decodeURIComponent(String(rawCity)).slice(0, 80);
-      } catch {
-        city = String(rawCity).slice(0, 80);
-      }
-    }
+    const { device_type, browser, os } = parseUserAgent(ua);
+    // Use ONLY Vercel's trusted incoming request geolocation headers (never server IP)
+    const { country, city } = extractVercelGeo(req.headers);
 
     const dbRes = await supabaseFetch("visitor_logs", {
       method: "POST",
