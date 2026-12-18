@@ -190,6 +190,17 @@ export function renderLanternGate(container, { onNext }) {
         </div>
       </button>
 
+      <div id="lg-touch-instruction" class="lg-touch-instruction" aria-live="polite">
+        <span class="lg-touch-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="8" r="5" class="lg-touch-ripple" />
+            <path d="M12 8v9" />
+            <path d="M9.5 14.5 12 17l2.5-2.5" />
+          </svg>
+        </span>
+        <span class="lg-touch-text">Press &amp; hold the lantern to unlock a little magic. ✨</span>
+      </div>
+
       <h1 id="lg-title" class="lg-title">${lanternGate.title}</h1>
       <p id="lg-subtitle" class="lg-subtitle">${lanternGate.subtitle}</p>
       <p id="lg-hold-hint" class="lg-hold-hint font-script">${lanternGate.holdPrompt}</p>
@@ -210,6 +221,7 @@ export function renderLanternGate(container, { onNext }) {
   const lanternSvg = container.querySelector("#gate-lantern");
   const lanternBody = container.querySelector("#gate-lantern-body");
   const holdHint = container.querySelector("#lg-hold-hint");
+  const touchInstruction = container.querySelector("#lg-touch-instruction");
   const goldenWash = document.getElementById("lg-golden-wash");
 
   if (!prefersReducedMotion()) {
@@ -238,6 +250,10 @@ export function renderLanternGate(container, { onNext }) {
     lanternSvg.classList.add("is-lit");
     lanternBody.setAttribute("fill", "url(#lgLitGrad)");
     holdHint.textContent = lanternGate.litMessage;
+    if (touchInstruction) {
+      touchInstruction.classList.add("is-hidden");
+      touchInstruction.setAttribute("aria-hidden", "true");
+    }
     ring.style.strokeDashoffset = "0";
 
     if (goldenWash) {
