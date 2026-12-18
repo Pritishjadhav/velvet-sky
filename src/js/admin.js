@@ -63,26 +63,158 @@ let currentPage = 1;
 let totalPages = 1;
 let isSubmitting = false;
 let isLoadingVisits = false;
-let autoRefreshTimer = null;
+let fallbackPollTimer = null;
+let localTickTimer = null;
+let sseSource = null;
+let sseFailures = 0;
+let lastSyncMs = Date.now();
 let latestVisits = [];
 let openSessionId = null;
-const AUTO_REFRESH_MS = 15_000;
+const FALLBACK_POLL_MS = 5_000;
+const LOCAL_TICK_MS = 1_000;
 
-function startAutoRefresh() {
-  stopAutoRefresh();
-  autoRefreshTimer = window.setInterval(() => {
+function computeClientLiveStatus(session, nowMs = Date.now()) {
+  if (session.ended_at || session.is_legacy) return session.status || "Offline";
+  const lastMs = Date.parse(session.last_active_at || session.started_at || "");
+  if (!Number.isFinite(lastMs)) return "Offline";
+  const idleSec = (nowMs - lastMs) / 1000;
+  if (idleSec <= 45) return "Active";
+  if (idleSec <= 180) return "Inactive";
+  return "Offline";
+}
+
+function tickLiveCounters() {
+  if (dashView.hidden || document.visibilityState === "hidden") return;
+  const nowMs = Date.now();
+  const elapsedSec = Math.max(0, Math.floor((nowMs - lastSyncMs) / 1000));
+
+  lastUpdatedLabel.textContent = `Live · ${new Date(nowMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST`;
+
+  let activeCount = 0;
+  for (const v of latestVisits) {
+    if (v.is_legacy) continue;
+    const liveStatus = computeClientLiveStatus(v, nowMs);
+    if (liveStatus === "Active") activeCount += 1;
+
+    const pillEl = tbody.querySelector(`[data-live-status="${CSS.escape(v.session_id)}"]`);
+    if (pillEl && pillEl.textContent !== liveStatus) {
+      pillEl.className = `status-pill status-pill--${liveStatus.toLowerCase()}`;
+      pillEl.textContent = liveStatus;
+    }
+
+    const liveDur = liveStatus === "Active" ? (Number(v.duration_sec) || 0) + elapsedSec : Number(v.duration_sec) || 0;
+    const durEl = tbody.querySelector(`[data-live-duration="${CSS.escape(v.session_id)}"]`);
+    if (durEl) {
+      durEl.textContent = formatDuration(liveDur);
+    }
+
+    if (openSessionId && openSessionId === v.session_id) {
+      const drawerDurEl = drawerBody.querySelector("[data-live-drawer-duration]");
+      if (drawerDurEl) {
+        drawerDurEl.textContent = `${formatDuration(liveDur)} · ${v.is_returning ? "Returning" : "New"}`;
+      }
+      const drawerMusicEl = drawerBody.querySelector("[data-live-drawer-music-duration]");
+      if (drawerMusicEl) {
+        const liveMusic =
+          liveStatus === "Active" && v.music_status === "playing"
+            ? (Number(v.music_duration_sec) || 0) + elapsedSec
+            : Number(v.music_duration_sec) || 0;
+        drawerMusicEl.textContent = formatDuration(liveMusic);
+      }
+      drawerStatusPill.className = `status-pill status-pill--${liveStatus.toLowerCase()}`;
+      drawerStatusPill.textContent = liveStatus;
+    }
+  }
+
+  if (latestVisits.length > 0 && currentPage === 1 && !filterStatus.value && !filterDevice.value && !filterCountry.value && !filterSearch.value) {
+    kpiActive.textContent = String(activeCount);
+  }
+}
+
+function startLocalTicker() {
+  if (localTickTimer !== null) return;
+  localTickTimer = window.setInterval(tickLiveCounters, LOCAL_TICK_MS);
+}
+
+function stopLocalTicker() {
+  if (localTickTimer !== null) {
+    window.clearInterval(localTickTimer);
+    localTickTimer = null;
+  }
+}
+
+function startFallbackPolling() {
+  if (fallbackPollTimer !== null) return;
+  fallbackPollTimer = window.setInterval(() => {
     if (!dashView.hidden && document.visibilityState === "visible" && !isLoadingVisits) {
       loadVisits(currentPage, { silentOn401: true });
     }
-  }, AUTO_REFRESH_MS);
+  }, FALLBACK_POLL_MS);
 }
 
-function stopAutoRefresh() {
-  if (autoRefreshTimer !== null) {
-    window.clearInterval(autoRefreshTimer);
-    autoRefreshTimer = null;
+function stopFallbackPolling() {
+  if (fallbackPollTimer !== null) {
+    window.clearInterval(fallbackPollTimer);
+    fallbackPollTimer = null;
   }
 }
+
+function startRealtimeSync() {
+  startLocalTicker();
+  if (document.visibilityState === "hidden") return;
+
+  if (typeof EventSource === "undefined") {
+    startFallbackPolling();
+    return;
+  }
+  if (sseSource) return;
+
+  sseSource = new EventSource("/api/admin/stream", { withCredentials: true });
+  sseSource.addEventListener("sync", (e) => {
+    sseFailures = 0;
+    stopFallbackPolling();
+    try {
+      const payload = JSON.parse(e.data || "{}");
+      if (payload.changed && !dashView.hidden && document.visibilityState === "visible" && !isLoadingVisits) {
+        loadVisits(currentPage, { silentOn401: true });
+      }
+    } catch {
+      // Ignore malformed SSE payload
+    }
+  });
+  sseSource.addEventListener("ping", () => {
+    sseFailures = 0;
+  });
+  sseSource.onerror = () => {
+    sseFailures += 1;
+    if (sseFailures >= 3) {
+      if (sseSource) {
+        sseSource.close();
+        sseSource = null;
+      }
+      startFallbackPolling();
+    }
+  };
+}
+
+function stopRealtimeSync() {
+  stopLocalTicker();
+  stopFallbackPolling();
+  if (sseSource) {
+    sseSource.close();
+    sseSource = null;
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (dashView.hidden) return;
+  if (document.visibilityState === "hidden") {
+    stopRealtimeSync();
+  } else {
+    loadVisits(currentPage, { silentOn401: true });
+    startRealtimeSync();
+  }
+});
 
 function showLoginError(message) {
   loginError.textContent = message;
@@ -328,7 +460,7 @@ function openSessionDrawer(session) {
         <div class="detail-item"><span>Entry Time</span><strong>${escapeHtml(formatDateTime(session.started_at))}</strong></div>
         <div class="detail-item"><span>Last Active</span><strong>${escapeHtml(formatDateTime(session.last_active_at))}</strong></div>
         <div class="detail-item"><span>Approx. Exit Time</span><strong>${session.ended_at ? escapeHtml(formatDateTime(session.ended_at)) : "Estimated (Active/Idle)"}</strong></div>
-        <div class="detail-item"><span>Active Duration</span><strong>${isLegacy ? "Not Recorded (Legacy)" : `${formatDuration(session.duration_sec)} · ${session.is_returning ? "Returning" : "New"}`}</strong></div>
+        <div class="detail-item"><span>Active Duration</span><strong ${isLegacy ? "" : "data-live-drawer-duration"}>${isLegacy ? "Not Recorded (Legacy)" : `${formatDuration(session.duration_sec)} · ${session.is_returning ? "Returning" : "New"}`}</strong></div>
       </div>
     </section>
 
@@ -352,7 +484,7 @@ function openSessionDrawer(session) {
         <div class="detail-item"><span>Current Chapter</span><strong>${escapeHtml(session.current_chapter || "gate")}</strong></div>
         <div class="detail-item"><span>Completion</span><strong>${isLegacy ? "Not Recorded" : `${session.chapters_completed ?? 0}/8 (${session.completion_pct ?? 0}%)`}</strong></div>
         <div class="detail-item"><span>Music Status</span><strong>${isLegacy ? "Not Recorded" : escapeHtml(session.music_status || "not_started")}</strong></div>
-        <div class="detail-item"><span>Music Listening</span><strong>${isLegacy ? "Not Recorded" : formatDuration(session.music_duration_sec || 0)}</strong></div>
+        <div class="detail-item"><span>Music Listening</span><strong ${isLegacy ? "" : "data-live-drawer-music-duration"}>${isLegacy ? "Not Recorded" : formatDuration(session.music_duration_sec || 0)}</strong></div>
       </div>
     </section>
 
@@ -415,7 +547,7 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
     });
 
     if (res.status === 401) {
-      stopAutoRefresh();
+      stopRealtimeSync();
       dashView.hidden = true;
       loginView.hidden = false;
       if (!silentOn401) {
@@ -441,7 +573,8 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
     }
     loginView.hidden = true;
     dashView.hidden = false;
-    startAutoRefresh();
+    lastSyncMs = Date.now();
+    startRealtimeSync();
 
     const s = data.summary || {};
     kpiTotal.textContent = String(s.totalVisitors ?? 0);
@@ -469,7 +602,10 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
     latestVisits = data.visits || [];
     emptyState.hidden = latestVisits.length > 0;
     tableCountMeta.textContent = `${data.pagination?.total ?? latestVisits.length} sessions`;
-    lastUpdatedLabel.textContent = `Updated ${new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST`;
+    lastUpdatedLabel.textContent = `Live · ${new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST`;
+
+    const tableWrapEl = tbody.closest(".table-wrap");
+    const prevScrollLeft = tableWrapEl ? tableWrapEl.scrollLeft : 0;
 
     tbody.innerHTML = latestVisits
       .map((v) => {
@@ -477,12 +613,12 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
         const isLegacy = Boolean(v.is_legacy);
         return `
       <tr>
-        <td><span class="status-pill status-pill--${st}">${escapeHtml(v.status || "Offline")}</span></td>
+        <td><span class="status-pill status-pill--${st}" ${isLegacy ? "" : `data-live-status="${escapeHtml(v.session_id)}"`}>${escapeHtml(v.status || "Offline")}</span></td>
         <td>
           ${escapeHtml(formatDateTime(v.started_at))}
           <span class="cell-sub">Last: ${escapeHtml(formatDateTime(v.last_active_at))}</span>
         </td>
-        <td>${isLegacy ? "Not Recorded" : formatDuration(v.duration_sec)}</td>
+        <td ${isLegacy ? "" : `data-live-duration="${escapeHtml(v.session_id)}"`}>${isLegacy ? "Not Recorded" : formatDuration(v.duration_sec)}</td>
         <td><span class="badge-device">${getDeviceIconSvg(v.device_type)}${escapeHtml(v.device_type)}</span></td>
         <td class="device-model-cell">
           ${escapeHtml(v.device_model || "Unknown Model")}
@@ -509,9 +645,15 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
       })
       .join("");
 
+    if (tableWrapEl) tableWrapEl.scrollLeft = prevScrollLeft;
+
     if (openSessionId) {
       const updated = latestVisits.find((v) => v.session_id === openSessionId);
-      if (updated) openSessionDrawer(updated);
+      if (updated) {
+        const prevDrawerScroll = drawerBody.scrollTop;
+        openSessionDrawer(updated);
+        drawerBody.scrollTop = prevDrawerScroll;
+      }
     }
 
     totalPages = data.pagination?.totalPages || 1;
@@ -722,7 +864,7 @@ nextPageBtn.addEventListener("click", () => {
 });
 
 logoutBtn.addEventListener("click", async () => {
-  stopAutoRefresh();
+  stopRealtimeSync();
   closeSessionDrawer();
   await fetch("/api/admin/logout", {
     method: "POST",

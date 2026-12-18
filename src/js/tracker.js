@@ -130,8 +130,22 @@ const state = {
   events: [],
   clientHints: null,
   heartbeatTimer: null,
+  syncDebounceTimer: null,
   sentStart: false,
 };
+
+function scheduleImmediateSync() {
+  if (!state.sentStart || isPrivacyOptOut() || isAutomatedBrowser()) return;
+  if (state.syncDebounceTimer) {
+    window.clearTimeout(state.syncDebounceTimer);
+  }
+  state.syncDebounceTimer = window.setTimeout(() => {
+    state.syncDebounceTimer = null;
+    if (!document.hidden) {
+      sendTelemetry("event", state.currentChapter === "gate" ? "/" : `/chapter/${state.currentChapter}`);
+    }
+  }, 300);
+}
 
 function flushTiming() {
   const now = Date.now();
@@ -236,6 +250,7 @@ if (typeof window !== "undefined") {
     if (nextStatus !== state.musicStatus) {
       state.musicStatus = nextStatus;
       pushEvent(`music_${nextStatus}`, `Music ${nextStatus}`);
+      scheduleImmediateSync();
     }
   });
 }
