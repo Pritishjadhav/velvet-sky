@@ -212,16 +212,6 @@ function bootstrap() {
     goToChapter(currentChapter - 1);
   });
 
-  dotBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = Number(btn.dataset.chapterIdx);
-      if (target !== currentChapter) {
-        haptic(10);
-        goToChapter(target);
-      }
-    });
-  });
-
   attachSwipeNavigation(stageMain, {
     onNext: () => {
       if (currentChapter > 0 && currentChapter < CHAPTERS.length - 1) {
