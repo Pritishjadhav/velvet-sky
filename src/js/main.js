@@ -91,6 +91,7 @@ function bootstrap() {
   initAmbient();
 
   const COMPLETED_STORAGE_KEY = "vs_completed_chapters";
+  const CHAPTER_STORAGE_KEY = "vs_current_chapter";
   const validChapterIds = new Set(CHAPTERS.map((c) => c.id));
   const completedChapters = new Set();
   try {
@@ -108,7 +109,11 @@ function bootstrap() {
   let pctAnimFrame = null;
 
   const renderJourneyProgress = (animate = true) => {
-    const targetPct = Math.min(100, Math.round((completedChapters.size / CHAPTERS.length) * 100));
+    const isFinalCompleted =
+      currentChapter === CHAPTERS.length - 1 && completedChapters.has("finale");
+    const targetPct = isFinalCompleted
+      ? 100
+      : Math.min(100, Math.round((currentChapter / CHAPTERS.length) * 100));
     if (journeyFill) journeyFill.style.width = `${targetPct}%`;
     if (journeyWrap) {
       journeyWrap.setAttribute("aria-valuenow", String(targetPct));
@@ -156,13 +161,13 @@ function bootstrap() {
 
   renderJourneyProgress(false);
 
-  const goToChapter = (idx) => {
+  const goToChapter = (idx, { isRestore = false } = {}) => {
     const clamped = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
-    if (clamped > currentChapter && forwardLocked) {
+    if (!isRestore && clamped > currentChapter && forwardLocked) {
       haptic([12, 20, 12]);
       return;
     }
-    if (clamped > currentChapter && CHAPTERS[currentChapter]) {
+    if (!isRestore && clamped > currentChapter && CHAPTERS[currentChapter]) {
       markChapterDone(CHAPTERS[currentChapter].id);
       trackChapterComplete(CHAPTERS[currentChapter].id);
     }
@@ -174,7 +179,13 @@ function bootstrap() {
     forwardLocked = false;
 
     currentChapter = clamped;
+    try {
+      sessionStorage.setItem(CHAPTER_STORAGE_KEY, String(currentChapter));
+    } catch {
+      // Ignore storage errors
+    }
     document.body.setAttribute("data-chapter", String(currentChapter));
+    renderJourneyProgress(true);
 
     const isGate = currentChapter === 0;
     header.classList.toggle("is-gate-only", isGate);
@@ -298,7 +309,16 @@ function bootstrap() {
     { passive: true }
   );
 
-  goToChapter(0);
+  let initialChapter = 0;
+  try {
+    const savedIdx = parseInt(sessionStorage.getItem(CHAPTER_STORAGE_KEY) || "0", 10);
+    if (Number.isFinite(savedIdx) && savedIdx >= 0 && savedIdx < CHAPTERS.length) {
+      initialChapter = savedIdx;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  goToChapter(initialChapter, { isRestore: true });
 }
 
 bootstrap();
