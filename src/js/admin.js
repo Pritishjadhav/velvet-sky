@@ -104,6 +104,16 @@ function formatDateTime(iso) {
   }
 }
 
+function getDeviceIconSvg(deviceType) {
+  if (deviceType === "Mobile") {
+    return `<svg class="device-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`;
+  }
+  if (deviceType === "Tablet") {
+    return `<svg class="device-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`;
+  }
+  return `<svg class="device-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>`;
+}
+
 function formatLocation(city, country) {
   const c = String(city || "").trim();
   const co = String(country || "").trim();
@@ -190,8 +200,10 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
         (v) => `
       <tr>
         <td>${escapeHtml(formatDateTime(v.visited_at))}</td>
-        <td><span class="badge-device">${escapeHtml(v.device_type)}</span></td>
-        <td>${escapeHtml(v.browser)} · ${escapeHtml(v.os)}</td>
+        <td><span class="badge-device">${getDeviceIconSvg(v.device_type)}${escapeHtml(v.device_type)}</span></td>
+        <td class="device-model-cell">${escapeHtml(v.device_model || "Unknown Model")}</td>
+        <td>${escapeHtml(v.browser)}</td>
+        <td>${escapeHtml(v.os)}</td>
         <td>${escapeHtml(formatLocation(v.city, v.country))}</td>
         <td>${escapeHtml(v.page_path)}</td>
         <td>${escapeHtml(v.referrer)}</td>

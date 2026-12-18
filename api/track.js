@@ -1,4 +1,7 @@
 import { formatFetchError, parseSupabaseError, supabaseFetch } from "./_lib/supabase.js";
+import { parseDeviceInfo } from "./_lib/device.js";
+
+export { parseDeviceInfo };
 
 const BOT_UA_PATTERN =
   /bot\b|crawler|spider|scraper|headless|headlesschrome|phantomjs|playwright|puppeteer|selenium|webdriver|cypress|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|statuscake|datadog|vercel|googlebot|bingbot|slurp|duckduckbot|baiduspider|yandexbot|sogou|exabot|facebot|facebookexternalhit|whatsapp|telegrambot|discordbot|slackbot|twitterbot|linkedinbot|pinterest|applebot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|ccbot|curl\/|wget\/|python-requests|axios\/|node-fetch|undici|go-http-client|java\/|monitoring|check_http/i;
@@ -103,25 +106,51 @@ export default async function handler(req, res) {
     const referrer = cleanReferrer(body.referrer);
     const session_id = body.session_id ? String(body.session_id).slice(0, 64) : null;
 
-    const { device_type, browser, os } = parseUserAgent(ua);
+    const { device_type, device_model, browser, os } = parseDeviceInfo(ua, body.client_hints);
     // Use ONLY Vercel's trusted incoming request geolocation headers (never server IP)
     const { country, city } = extractVercelGeo(req.headers);
 
-    const dbRes = await supabaseFetch("visitor_logs", {
+    const record = {
+      visited_at: new Date().toISOString(),
+      session_id,
+      device_type,
+      device_model,
+      browser,
+      os,
+      country,
+      city,
+      page_path,
+      referrer,
+    };
+
+    let dbRes = await supabaseFetch("visitor_logs", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({
-        visited_at: new Date().toISOString(),
-        session_id,
-        device_type,
-        browser,
-        os,
-        country,
-        city,
-        page_path,
-        referrer,
-      }),
+      body: JSON.stringify(record),
     });
+
+    // Backward-compatible fallback if migration_device_model.sql has not been run yet
+    if (!dbRes.ok) {
+      const dbErr = await parseSupabaseError(dbRes);
+      const missingDeviceModel =
+        (dbErr.code === "PGRST204" || dbErr.code === "42703") &&
+        /device_model/i.test(dbErr.message || "");
+      if (missingDeviceModel) {
+        const { device_model: _omit, ...legacyRecord } = record;
+        dbRes = await supabaseFetch("visitor_logs", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify(legacyRecord),
+        });
+      } else {
+        console.error("[track] Supabase insert failed:", dbErr);
+        return res.status(502).json({
+          error: "Failed to store visit",
+          upstreamStatus: dbErr.status,
+          code: dbErr.code,
+        });
+      }
+    }
 
     if (!dbRes.ok) {
       const dbErr = await parseSupabaseError(dbRes);

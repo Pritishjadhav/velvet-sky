@@ -8,7 +8,7 @@ function parseContentRangeTotal(headerValue) {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
 }
 
-function buildFilterParams({ search, device, from, to }) {
+function buildFilterParams({ search, device, from, to }, includeDeviceModel = true) {
   const params = [];
   if (device && ["Mobile", "Desktop", "Tablet"].includes(device)) {
     params.push(`device_type=eq.${encodeURIComponent(device)}`);
@@ -22,15 +22,18 @@ function buildFilterParams({ search, device, from, to }) {
   if (search) {
     const q = `*${search.replace(/[,()*]/g, "").trim()}*`;
     if (q !== "**") {
-      const orClause = [
+      const fields = [
         `country.ilike.${q}`,
         `city.ilike.${q}`,
         `browser.ilike.${q}`,
         `os.ilike.${q}`,
         `page_path.ilike.${q}`,
         `referrer.ilike.${q}`,
-      ].join(",");
-      params.push(`or=(${orClause})`);
+      ];
+      if (includeDeviceModel) {
+        fields.push(`device_model.ilike.${q}`);
+      }
+      params.push(`or=(${fields.join(",")})`);
     }
   }
   return params;
@@ -56,14 +59,36 @@ export default async function handler(req, res) {
     const to = (urlObj.searchParams.get("to") || "").trim();
 
     const offset = (page - 1) * limit;
-    const filters = buildFilterParams({ search, device, from, to });
+    const filters = buildFilterParams({ search, device, from, to }, true);
     const filterQuery = filters.length ? `&${filters.join("&")}` : "";
 
     // 1. Paginated rows + exact filtered count
-    const rowsRes = await supabaseFetch(
-      `visitor_logs?select=id,visited_at,session_id,device_type,browser,os,country,city,page_path,referrer&order=visited_at.desc&limit=${limit}&offset=${offset}${filterQuery}`,
+    let rowsRes = await supabaseFetch(
+      `visitor_logs?select=id,visited_at,session_id,device_type,device_model,browser,os,country,city,page_path,referrer&order=visited_at.desc&limit=${limit}&offset=${offset}${filterQuery}`,
       { headers: { Prefer: "count=exact" } }
     );
+
+    if (!rowsRes.ok) {
+      const dbErr = await parseSupabaseError(rowsRes);
+      const missingDeviceModel =
+        (dbErr.code === "PGRST204" || dbErr.code === "42703") &&
+        /device_model/i.test(dbErr.message || "");
+      if (missingDeviceModel) {
+        const legacyFilters = buildFilterParams({ search, device, from, to }, false);
+        const legacyFilterQuery = legacyFilters.length ? `&${legacyFilters.join("&")}` : "";
+        rowsRes = await supabaseFetch(
+          `visitor_logs?select=id,visited_at,session_id,device_type,browser,os,country,city,page_path,referrer&order=visited_at.desc&limit=${limit}&offset=${offset}${legacyFilterQuery}`,
+          { headers: { Prefer: "count=exact" } }
+        );
+      } else {
+        console.error("[admin/visits] Supabase rows query failed:", dbErr);
+        return res.status(502).json({
+          error: "Failed to query visitor logs",
+          upstreamStatus: dbErr.status,
+          code: dbErr.code,
+        });
+      }
+    }
 
     if (!rowsRes.ok) {
       const dbErr = await parseSupabaseError(rowsRes);
@@ -76,7 +101,10 @@ export default async function handler(req, res) {
     }
 
     const rawVisits = await rowsRes.json();
-    const visits = Array.isArray(rawVisits) ? rawVisits : [];
+    const visits = (Array.isArray(rawVisits) ? rawVisits : []).map((row) => ({
+      ...row,
+      device_model: row.device_model || "Unknown Model",
+    }));
     const filteredTotal = parseContentRangeTotal(rowsRes.headers.get("content-range")) || visits.length;
 
     // 2. Global summary stats (total, today in IST UTC+05:30, device breakdown, unique sessions)

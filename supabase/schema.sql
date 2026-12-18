@@ -6,6 +6,7 @@ create table if not exists public.visitor_logs (
   visited_at timestamptz not null default now(),
   session_id text,
   device_type text not null check (device_type in ('Mobile', 'Tablet', 'Desktop')),
+  device_model text not null default 'Unknown Model',
   browser text not null default 'Unknown',
   os text not null default 'Unknown',
   country text not null default 'Unknown',

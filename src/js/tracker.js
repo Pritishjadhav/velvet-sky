@@ -75,11 +75,36 @@ function markPathTracked(pagePath) {
   }
 }
 
+async function getClientHints() {
+  try {
+    const uaData = navigator.userAgentData;
+    if (!uaData || typeof uaData.getHighEntropyValues !== "function") return null;
+    const hints = await Promise.race([
+      uaData.getHighEntropyValues(["model", "platform", "platformVersion", "fullVersionList"]),
+      new Promise((resolve) => setTimeout(() => resolve(null), 400)),
+    ]);
+    if (!hints) return null;
+    const brands = Array.isArray(hints.fullVersionList) ? hints.fullVersionList : [];
+    const preferred =
+      brands.find((b) => /Edge|Opera|Samsung|Chrome/i.test(b.brand)) ||
+      brands.find((b) => !/Not.?A.?Brand/i.test(b.brand));
+    return {
+      model: hints.model ? String(hints.model).slice(0, 80) : "",
+      platform: hints.platform ? String(hints.platform).slice(0, 40) : "",
+      platformVersion: hints.platformVersion ? String(hints.platformVersion).slice(0, 32) : "",
+      browserVersion: preferred?.version ? String(preferred.version).slice(0, 32) : "",
+      mobile: typeof uaData.mobile === "boolean" ? uaData.mobile : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Non-blocking, privacy-respecting page/chapter visit tracker.
  * Excludes /admin, automated browsers, and duplicate session page views.
  */
-export function trackPageView(pagePath = "/") {
+export async function trackPageView(pagePath = "/") {
   if (typeof window === "undefined") return;
   if (window.location.pathname.startsWith("/admin") || String(pagePath).startsWith("/admin")) return;
   if (isPrivacyOptOut() || isAutomatedBrowser() || isInCooldown()) return;
@@ -88,10 +113,12 @@ export function trackPageView(pagePath = "/") {
   markPathTracked(pagePath);
 
   try {
+    const clientHints = await getClientHints();
     const payload = JSON.stringify({
       page_path: pagePath,
       referrer: document.referrer || "",
       session_id: getSessionId(),
+      ...(clientHints ? { client_hints: clientHints } : {}),
     });
 
     fetch("/api/track", {
