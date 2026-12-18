@@ -1,5 +1,5 @@
 import { isAuthenticated } from "../_lib/auth.js";
-import { parseSupabaseError, supabaseFetch } from "../_lib/supabase.js";
+import { formatFetchError, parseSupabaseError, supabaseFetch } from "../_lib/supabase.js";
 
 function parseContentRangeTotal(headerValue) {
   if (!headerValue || !headerValue.includes("/")) return 0;
@@ -68,7 +68,11 @@ export default async function handler(req, res) {
     if (!rowsRes.ok) {
       const dbErr = await parseSupabaseError(rowsRes);
       console.error("[admin/visits] Supabase rows query failed:", dbErr);
-      return res.status(502).json({ error: "Failed to query visitor logs" });
+      return res.status(502).json({
+        error: "Failed to query visitor logs",
+        upstreamStatus: dbErr.status,
+        code: dbErr.code,
+      });
     }
 
     const rawVisits = await rowsRes.json();
@@ -92,7 +96,11 @@ export default async function handler(req, res) {
     if (!allStatsRes.ok) {
       const dbErr = await parseSupabaseError(allStatsRes);
       console.error("[admin/visits] Supabase summary query failed:", dbErr);
-      return res.status(502).json({ error: "Failed to load summary statistics" });
+      return res.status(502).json({
+        error: "Failed to load summary statistics",
+        upstreamStatus: dbErr.status,
+        code: dbErr.code,
+      });
     }
     if (!todayRes.ok) {
       const dbErr = await parseSupabaseError(todayRes);
@@ -130,7 +138,14 @@ export default async function handler(req, res) {
       },
     });
   } catch (err) {
-    console.error("[admin/visits] Unexpected error:", err?.message || "Unknown error");
+    const diag = err?.diagnostic || formatFetchError(err);
+    console.error("[admin/visits] Unexpected error:", diag);
+    if (err?.diagnostic || err?.cause) {
+      return res.status(502).json({
+        error: "Database connection failed",
+        code: diag.causeCode || diag.name || "FETCH_ERROR",
+      });
+    }
     return res.status(500).json({ error: "Failed to load analytics" });
   }
 }

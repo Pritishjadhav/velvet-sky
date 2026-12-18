@@ -34,6 +34,7 @@ const retryDashBtn = document.getElementById("btn-retry-dash");
 let currentPage = 1;
 let totalPages = 1;
 let isSubmitting = false;
+let isLoadingVisits = false;
 
 function showLoginError(message) {
   loginError.textContent = message;
@@ -99,6 +100,10 @@ function renderDeviceBreakdown(breakdown = {}) {
 }
 
 async function loadVisits(page = 1, { silentOn401 = false } = {}) {
+  if (isLoadingVisits) return false;
+  isLoadingVisits = true;
+  if (refreshBtn) refreshBtn.disabled = true;
+  if (retryDashBtn) retryDashBtn.disabled = true;
   currentPage = page;
   const params = new URLSearchParams({
     page: String(currentPage),
@@ -128,7 +133,8 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
       const err = await res.json().catch(() => ({}));
       loginView.hidden = true;
       dashView.hidden = false;
-      showDashError(err.error || `Unable to load analytics (HTTP ${res.status}).`);
+      const detail = err.code || err.upstreamStatus ? ` (${err.code || `upstream ${err.upstreamStatus}`})` : "";
+      showDashError(`${err.error || `Unable to load analytics (HTTP ${res.status})`}${detail}.`);
       return false;
     }
 
@@ -171,6 +177,10 @@ async function loadVisits(page = 1, { silentOn401 = false } = {}) {
       showDashError("Network error while loading analytics. Please click Retry.");
     }
     return false;
+  } finally {
+    isLoadingVisits = false;
+    if (refreshBtn) refreshBtn.disabled = false;
+    if (retryDashBtn) retryDashBtn.disabled = false;
   }
 }
 

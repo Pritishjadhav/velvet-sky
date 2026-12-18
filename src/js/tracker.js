@@ -1,4 +1,23 @@
 const SESSION_KEY = "vs_visit_session";
+const COOLDOWN_KEY = "vs_track_cooldown_until";
+const COOLDOWN_MS = 60_000;
+
+function isInCooldown() {
+  try {
+    const until = Number(sessionStorage.getItem(COOLDOWN_KEY) || "0");
+    return Number.isFinite(until) && Date.now() < until;
+  } catch {
+    return false;
+  }
+}
+
+function setCooldown() {
+  try {
+    sessionStorage.setItem(COOLDOWN_KEY, String(Date.now() + COOLDOWN_MS));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function isPrivacyOptOut() {
   if (typeof navigator === "undefined") return true;
@@ -28,7 +47,7 @@ function getSessionId() {
  * Sends zero PII and silently ignores offline/local dev errors.
  */
 export function trackPageView(pagePath = "/") {
-  if (isPrivacyOptOut()) return;
+  if (isPrivacyOptOut() || isInCooldown()) return;
 
   try {
     const payload = JSON.stringify({
@@ -42,7 +61,13 @@ export function trackPageView(pagePath = "/") {
       headers: { "Content-Type": "application/json" },
       body: payload,
       keepalive: true,
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (res.status >= 500) setCooldown();
+      })
+      .catch(() => {
+        setCooldown();
+      });
   } catch {
     // Never interrupt the user experience
   }
