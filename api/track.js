@@ -13,38 +13,6 @@ export function isAutomatedOrBot(ua = "", body = {}) {
   return BOT_UA_PATTERN.test(s);
 }
 
-export function parseUserAgent(ua = "") {
-  const s = String(ua);
-
-  // Device category
-  let device_type = "Desktop";
-  if (/iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(s)) {
-    device_type = "Tablet";
-  } else if (/Mobile|iPhone|iPod|Android.*Mobile|BlackBerry|IEMobile|Opera Mini|FxiOS|CriOS|EdgiOS/i.test(s)) {
-    device_type = "Mobile";
-  }
-
-  // OS (check iPhone/iPad/iPod before Mac OS X because iOS UAs include "like Mac OS X")
-  let os = "Other";
-  if (/iPhone|iPad|iPod/i.test(s)) os = "iOS";
-  else if (/Android/i.test(s)) os = "Android";
-  else if (/Windows NT|Windows/i.test(s)) os = "Windows";
-  else if (/Mac OS X|Macintosh/i.test(s)) os = "macOS";
-  else if (/CrOS/i.test(s)) os = "ChromeOS";
-  else if (/Linux|X11/i.test(s)) os = "Linux";
-
-  // Browser (check specific browsers before Chrome/Safari tokens)
-  let browser = "Other";
-  if (/Edg\/|EdgA\/|EdgiOS\//i.test(s)) browser = "Edge";
-  else if (/SamsungBrowser/i.test(s)) browser = "Samsung Internet";
-  else if (/OPR\/|Opera/i.test(s)) browser = "Opera";
-  else if (/Firefox\/|FxiOS\//i.test(s)) browser = "Firefox";
-  else if (/CriOS\/|Chrome\//i.test(s)) browser = "Chrome";
-  else if (/Safari\//i.test(s)) browser = "Safari";
-
-  return { device_type, browser, os };
-}
-
 function decodeGeoHeader(raw = "", maxLen = 80) {
   const str = String(raw || "").trim();
   if (!str) return "";
@@ -57,19 +25,17 @@ function decodeGeoHeader(raw = "", maxLen = 80) {
 
 export function extractVercelGeo(headers = {}) {
   const country = decodeGeoHeader(headers["x-vercel-ip-country"], 64) || "Unknown";
-  const region = decodeGeoHeader(headers["x-vercel-ip-country-region"], 48);
-  const cityOnly = decodeGeoHeader(headers["x-vercel-ip-city"], 80);
+  const region = decodeGeoHeader(headers["x-vercel-ip-country-region"], 48) || "Unknown";
+  const cityOnly = decodeGeoHeader(headers["x-vercel-ip-city"], 80) || "Unknown";
 
-  let city = "Unknown";
-  if (cityOnly && region && region.toLowerCase() !== cityOnly.toLowerCase()) {
-    city = `${cityOnly}, ${region}`.slice(0, 80);
-  } else if (cityOnly) {
-    city = cityOnly;
-  } else if (region) {
-    city = region;
+  let cityWithRegion = cityOnly;
+  if (cityOnly !== "Unknown" && region !== "Unknown" && region.toLowerCase() !== cityOnly.toLowerCase()) {
+    cityWithRegion = `${cityOnly}, ${region}`.slice(0, 80);
+  } else if (cityOnly === "Unknown" && region !== "Unknown") {
+    cityWithRegion = region;
   }
 
-  return { country, city };
+  return { country, region, city: cityOnly, cityWithRegion };
 }
 
 function cleanReferrer(raw = "") {
@@ -81,6 +47,32 @@ function cleanReferrer(raw = "") {
   } catch {
     return str.slice(0, 120) || "Direct";
   }
+}
+
+function safeText(val, fallback = "Not Available", maxLen = 64) {
+  const s = String(val ?? "").trim();
+  return s ? s.slice(0, maxLen) : fallback;
+}
+
+function sanitizeChapters(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 12).map((ch) => ({
+    id: safeText(ch?.id, "unknown", 32),
+    label: safeText(ch?.label, "Unknown", 48),
+    entered_at: ch?.entered_at ? String(ch.entered_at).slice(0, 32) : null,
+    completed_at: ch?.completed_at ? String(ch.completed_at).slice(0, 32) : null,
+    time_spent_sec: Math.max(0, Math.min(86400, Math.round(Number(ch?.time_spent_sec) || 0))),
+  }));
+}
+
+function sanitizeEvents(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(-60).map((ev) => ({
+    type: safeText(ev?.type, "interaction", 40),
+    label: safeText(ev?.label, "", 80),
+    chapter: safeText(ev?.chapter, "gate", 32),
+    ts: ev?.ts ? String(ev.ts).slice(0, 32) : new Date().toISOString(),
+  }));
 }
 
 export default async function handler(req, res) {
@@ -103,47 +95,116 @@ export default async function handler(req, res) {
       return res.status(204).end();
     }
 
+    const eventKind = safeText(body.kind, "page_view", 24);
     const referrer = cleanReferrer(body.referrer);
     const session_id = body.session_id ? String(body.session_id).slice(0, 64) : null;
+    const nowIso = new Date().toISOString();
 
-    const { device_type, device_model, browser, os } = parseDeviceInfo(ua, body.client_hints);
+    const { device_type, manufacturer, device_model, browser, os } = parseDeviceInfo(ua, body.client_hints);
     // Use ONLY Vercel's trusted incoming request geolocation headers (never server IP)
-    const { country, city } = extractVercelGeo(req.headers);
+    const { country, region, city, cityWithRegion } = extractVercelGeo(req.headers);
 
-    const record = {
-      visited_at: new Date().toISOString(),
-      session_id,
-      device_type,
-      device_model,
-      browser,
-      os,
-      country,
-      city,
-      page_path,
-      referrer,
-    };
+    // 1. Upsert full session telemetry when session_id is present
+    let sessionOk = true;
+    if (session_id) {
+      const chapters = sanitizeChapters(body.chapters_opened);
+      const completedCount = Math.max(
+        0,
+        Math.min(8, Math.round(Number(body.chapters_completed) || chapters.filter((c) => c.completed_at).length))
+      );
+      const completionPct = Math.max(
+        0,
+        Math.min(100, Math.round(Number(body.completion_pct) ?? (completedCount / 8) * 100))
+      );
+      const musicStatus = ["playing", "paused", "muted", "not_started"].includes(body.music_status)
+        ? body.music_status
+        : "not_started";
 
-    let dbRes = await supabaseFetch("visitor_logs", {
-      method: "POST",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(record),
-    });
+      const sessionPayload = {
+        session_id,
+        started_at: body.started_at ? String(body.started_at).slice(0, 32) : nowIso,
+        last_active_at: nowIso,
+        ended_at: eventKind === "session_end" ? nowIso : null,
+        duration_sec: Math.max(0, Math.min(86400, Math.round(Number(body.duration_sec) || 0))),
+        is_returning: Boolean(body.is_returning),
+        device_type,
+        manufacturer,
+        device_model,
+        os,
+        browser,
+        screen_resolution: safeText(body.screen_resolution, "Not Available", 32),
+        language: safeText(body.language, "Not Available", 32),
+        timezone: safeText(body.timezone, "Not Available", 64),
+        connection_type: safeText(body.connection_type, "Not Available", 32),
+        country,
+        region,
+        city,
+        referrer,
+        entry_page: safeText(body.entry_page || page_path, "/", 160),
+        current_chapter: safeText(body.current_chapter, "gate", 32),
+        chapters_opened: chapters,
+        chapters_completed: completedCount,
+        completion_pct: completionPct,
+        music_status: musicStatus,
+        music_duration_sec: Math.max(0, Math.min(86400, Math.round(Number(body.music_duration_sec) || 0))),
+        events: sanitizeEvents(body.events),
+      };
 
-    // Backward-compatible fallback if migration_device_model.sql has not been run yet
-    if (!dbRes.ok) {
-      const dbErr = await parseSupabaseError(dbRes);
-      const missingDeviceModel =
-        (dbErr.code === "PGRST204" || dbErr.code === "42703") &&
-        /device_model/i.test(dbErr.message || "");
-      if (missingDeviceModel) {
-        const { device_model: _omit, ...legacyRecord } = record;
-        dbRes = await supabaseFetch("visitor_logs", {
-          method: "POST",
-          headers: { Prefer: "return=minimal" },
-          body: JSON.stringify(legacyRecord),
-        });
-      } else {
-        console.error("[track] Supabase insert failed:", dbErr);
+      const sessRes = await supabaseFetch("visitor_sessions?on_conflict=session_id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify(sessionPayload),
+      });
+
+      if (!sessRes.ok) {
+        const sessErr = await parseSupabaseError(sessRes);
+        const missingTable = sessErr.code === "PGRST205" || sessErr.code === "42P01";
+        if (!missingTable) {
+          sessionOk = false;
+          console.error("[track] Supabase session upsert failed:", sessErr);
+        }
+      }
+    }
+
+    // 2. Insert legacy visitor_logs row only on initial page_view / session_start
+    if (eventKind === "page_view" || eventKind === "session_start") {
+      const logRecord = {
+        visited_at: nowIso,
+        session_id,
+        device_type,
+        device_model,
+        browser,
+        os,
+        country,
+        city: cityWithRegion,
+        page_path,
+        referrer,
+      };
+
+      let dbRes = await supabaseFetch("visitor_logs", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(logRecord),
+      });
+
+      if (!dbRes.ok) {
+        const dbErr = await parseSupabaseError(dbRes);
+        const missingDeviceModel =
+          (dbErr.code === "PGRST204" || dbErr.code === "42703") &&
+          /device_model/i.test(dbErr.message || "");
+        if (missingDeviceModel) {
+          const { device_model: _omit, ...legacyRecord } = logRecord;
+          dbRes = await supabaseFetch("visitor_logs", {
+            method: "POST",
+            headers: { Prefer: "return=minimal" },
+            body: JSON.stringify(legacyRecord),
+          });
+        }
+      }
+
+      if (!dbRes.ok) {
+        const dbErr = await parseSupabaseError(dbRes);
+        console.error("[track] Supabase visitor_logs insert failed:", dbErr);
         return res.status(502).json({
           error: "Failed to store visit",
           upstreamStatus: dbErr.status,
@@ -152,14 +213,8 @@ export default async function handler(req, res) {
       }
     }
 
-    if (!dbRes.ok) {
-      const dbErr = await parseSupabaseError(dbRes);
-      console.error("[track] Supabase insert failed:", dbErr);
-      return res.status(502).json({
-        error: "Failed to store visit",
-        upstreamStatus: dbErr.status,
-        code: dbErr.code,
-      });
+    if (!sessionOk) {
+      return res.status(502).json({ error: "Failed to store session" });
     }
 
     return res.status(201).json({ ok: true });

@@ -81,6 +81,25 @@ function extractAndroidUaModel(ua) {
   return candidate;
 }
 
+function detectManufacturer(model, ua = "", hints = {}) {
+  const m = String(model || "").trim();
+  const s = String(ua || "");
+  if (/^Apple\b/i.test(m) || /iPhone|iPad|iPod|Macintosh|Mac OS X/i.test(s) || hints.platform === "macOS") {
+    return "Apple";
+  }
+  if (/^Samsung\b/i.test(m) || /^(SM-|GT-|SCH-|SGH-)/i.test(m)) return "Samsung";
+  if (/^Xiaomi\b/i.test(m) || /^(Redmi|POCO|M2\d|2[234]\d{2})/i.test(m)) return "Xiaomi";
+  if (/^OnePlus\b/i.test(m)) return "OnePlus";
+  if (/^Google\b/i.test(m) || /^Pixel/i.test(m)) return "Google";
+  if (/^Realme\b/i.test(m) || /^RMX/i.test(m)) return "Realme";
+  if (/^Oppo\b/i.test(m) || /^CPH/i.test(m)) return "Oppo";
+  if (/^Vivo\b/i.test(m) || /^V2\d{3}/i.test(m)) return "Vivo";
+  if (/^Motorola\b/i.test(m) || /^XT\d{3}/i.test(m)) return "Motorola";
+  if (/^Nothing\b/i.test(m) || /^(A063|A065|A142)$/i.test(m)) return "Nothing";
+  if (/Windows/i.test(s) || hints.platform === "Windows") return "Windows PC";
+  return "Unknown";
+}
+
 function majorMinor(ver) {
   if (!ver) return "";
   const parts = String(ver).replace(/_/g, ".").split(".").filter(Boolean);
@@ -187,5 +206,7 @@ export function parseDeviceInfo(ua = "", clientHints = {}) {
     device_model = "Linux PC";
   }
 
-  return { device_type, device_model, browser, os };
+  const manufacturer = detectManufacturer(device_model, s, hints);
+
+  return { device_type, manufacturer, device_model, browser, os };
 }

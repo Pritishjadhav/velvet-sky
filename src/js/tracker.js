@@ -1,12 +1,19 @@
 const SESSION_KEY = "vs_visit_session";
-const TRACKED_PATHS_KEY = "vs_tracked_paths";
+const VISITOR_KEY = "vs_returning_visitor";
+const OPTOUT_KEY = "vs_analytics_optout";
 const COOLDOWN_KEY = "vs_track_cooldown_until";
 const COOLDOWN_MS = 60_000;
+const HEARTBEAT_MS = 20_000;
 
 function isPrivacyOptOut() {
   if (typeof navigator === "undefined") return true;
   if (navigator.doNotTrack === "1" || window.doNotTrack === "1") return true;
   if (navigator.globalPrivacyControl === true) return true;
+  try {
+    if (localStorage.getItem(OPTOUT_KEY) === "1") return true;
+  } catch {
+    // Ignore storage errors
+  }
   return false;
 }
 
@@ -35,7 +42,7 @@ function setCooldown() {
   }
 }
 
-function getSessionId() {
+function getOrCreateSessionId() {
   try {
     let id = sessionStorage.getItem(SESSION_KEY);
     if (!id) {
@@ -51,27 +58,18 @@ function getSessionId() {
   }
 }
 
-function hasAlreadyTrackedPath(pagePath) {
+function detectReturning() {
   try {
-    const raw = sessionStorage.getItem(TRACKED_PATHS_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) && list.includes(pagePath);
+    const seenInSession = sessionStorage.getItem("vs_session_started") === "1";
+    const seenPreviously = localStorage.getItem(VISITOR_KEY) === "1";
+    if (!seenInSession) {
+      sessionStorage.setItem("vs_session_started", "1");
+      localStorage.setItem(VISITOR_KEY, "1");
+      return seenPreviously;
+    }
+    return seenPreviously;
   } catch {
     return false;
-  }
-}
-
-function markPathTracked(pagePath) {
-  try {
-    const raw = sessionStorage.getItem(TRACKED_PATHS_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    const next = Array.isArray(list) ? list : [];
-    if (!next.includes(pagePath)) {
-      next.push(pagePath);
-      sessionStorage.setItem(TRACKED_PATHS_KEY, JSON.stringify(next.slice(-30)));
-    }
-  } catch {
-    // Ignore storage errors
   }
 }
 
@@ -100,40 +98,231 @@ async function getClientHints() {
   }
 }
 
-/**
- * Non-blocking, privacy-respecting page/chapter visit tracker.
- * Excludes /admin, automated browsers, and duplicate session page views.
- */
-export async function trackPageView(pagePath = "/") {
+function getBrowserContext() {
+  const screenRes =
+    typeof window !== "undefined" && window.screen
+      ? `${window.screen.width}x${window.screen.height}`
+      : "Not Available";
+  const language = typeof navigator !== "undefined" ? navigator.language || "Not Available" : "Not Available";
+  let timezone = "Not Available";
+  try {
+    timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Not Available";
+  } catch {
+    // Ignore
+  }
+  const conn = typeof navigator !== "undefined" ? navigator.connection || navigator.mozConnection : null;
+  const connectionType = conn?.effectiveType ? String(conn.effectiveType).toUpperCase() : "Not Available";
+  return { screenRes, language, timezone, connectionType };
+}
+
+const state = {
+  initialized: false,
+  sessionId: null,
+  isReturning: false,
+  startedAt: new Date().toISOString(),
+  lastTickMs: Date.now(),
+  durationMs: 0,
+  musicStatus: "not_started",
+  musicDurationMs: 0,
+  currentChapter: "gate",
+  entryPage: "/",
+  chapters: new Map(),
+  events: [],
+  clientHints: null,
+  heartbeatTimer: null,
+  sentStart: false,
+};
+
+function flushTiming() {
+  const now = Date.now();
+  const delta = Math.max(0, Math.min(60_000, now - state.lastTickMs));
+  state.lastTickMs = now;
+  if (typeof document !== "undefined" && document.hidden) return;
+
+  state.durationMs += delta;
+  if (state.musicStatus === "playing") {
+    state.musicDurationMs += delta;
+  }
+  const ch = state.chapters.get(state.currentChapter);
+  if (ch) {
+    ch.timeSpentMs += delta;
+  }
+}
+
+function buildPayload(kind, pagePath = "/") {
+  flushTiming();
+  const chaptersArr = [...state.chapters.values()].map((c) => ({
+    id: c.id,
+    label: c.label,
+    entered_at: c.enteredAt,
+    completed_at: c.completedAt,
+    time_spent_sec: Math.round(c.timeSpentMs / 1000),
+  }));
+  const completedCount = chaptersArr.filter((c) => c.completed_at).length;
+  const completionPct = Math.min(100, Math.round((completedCount / 8) * 100));
+  const ctx = getBrowserContext();
+
+  return {
+    kind,
+    page_path: pagePath,
+    entry_page: state.entryPage,
+    referrer: typeof document !== "undefined" ? document.referrer || "" : "",
+    session_id: state.sessionId,
+    started_at: state.startedAt,
+    duration_sec: Math.round(state.durationMs / 1000),
+    is_returning: state.isReturning,
+    screen_resolution: ctx.screenRes,
+    language: ctx.language,
+    timezone: ctx.timezone,
+    connection_type: ctx.connectionType,
+    current_chapter: state.currentChapter,
+    chapters_opened: chaptersArr,
+    chapters_completed: completedCount,
+    completion_pct: completionPct,
+    music_status: state.musicStatus,
+    music_duration_sec: Math.round(state.musicDurationMs / 1000),
+    events: state.events.slice(-60),
+    ...(state.clientHints ? { client_hints: state.clientHints } : {}),
+  };
+}
+
+function sendTelemetry(kind, pagePath = "/", useBeacon = false) {
   if (typeof window === "undefined") return;
   if (window.location.pathname.startsWith("/admin") || String(pagePath).startsWith("/admin")) return;
   if (isPrivacyOptOut() || isAutomatedBrowser() || isInCooldown()) return;
-  if (hasAlreadyTrackedPath(pagePath)) return;
+  if (!state.sessionId) return;
 
-  markPathTracked(pagePath);
-
-  try {
-    const clientHints = await getClientHints();
-    const payload = JSON.stringify({
-      page_path: pagePath,
-      referrer: document.referrer || "",
-      session_id: getSessionId(),
-      ...(clientHints ? { client_hints: clientHints } : {}),
-    });
-
-    fetch("/api/track", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: payload,
-      keepalive: true,
-    })
-      .then((res) => {
-        if (res.status >= 500) setCooldown();
-      })
-      .catch(() => {
-        setCooldown();
-      });
-  } catch {
-    // Never interrupt the user experience
+  const body = JSON.stringify(buildPayload(kind, pagePath));
+  if (useBeacon && typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+    try {
+      const blob = new Blob([body], { type: "application/json" });
+      navigator.sendBeacon("/api/track", blob);
+      return;
+    } catch {
+      // Fallback to fetch
+    }
   }
+
+  fetch("/api/track", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+    keepalive: useBeacon,
+  })
+    .then((res) => {
+      if (res.status >= 500) setCooldown();
+    })
+    .catch(() => {
+      setCooldown();
+    });
+}
+
+function pushEvent(type, label, chapter = state.currentChapter) {
+  state.events.push({
+    type,
+    label,
+    chapter,
+    ts: new Date().toISOString(),
+  });
+  if (state.events.length > 60) {
+    state.events.shift();
+  }
+}
+
+async function ensureInitialized(entryPage) {
+  if (state.initialized) return;
+  state.initialized = true;
+  state.sessionId = getOrCreateSessionId();
+  state.isReturning = detectReturning();
+  state.entryPage = entryPage || "/";
+  state.lastTickMs = Date.now();
+  state.clientHints = await getClientHints();
+
+  window.addEventListener("velvet-music-state", (e) => {
+    flushTiming();
+    const nextStatus = e?.detail?.status || "paused";
+    if (nextStatus !== state.musicStatus) {
+      state.musicStatus = nextStatus;
+      pushEvent(`music_${nextStatus}`, `Music ${nextStatus}`);
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      flushTiming();
+    } else {
+      state.lastTickMs = Date.now();
+    }
+  });
+
+  window.addEventListener("pagehide", () => {
+    sendTelemetry("session_end", state.entryPage, true);
+  });
+
+  state.heartbeatTimer = window.setInterval(() => {
+    if (!document.hidden) {
+      sendTelemetry("heartbeat", state.currentChapter === "gate" ? "/" : `/chapter/${state.currentChapter}`);
+    }
+  }, HEARTBEAT_MS);
+}
+
+export async function trackPageView(pagePath = "/", chapterId = "gate", chapterLabel = "Lantern Gate") {
+  if (typeof window === "undefined") return;
+  if (window.location.pathname.startsWith("/admin") || String(pagePath).startsWith("/admin")) return;
+  if (isPrivacyOptOut() || isAutomatedBrowser()) return;
+
+  await ensureInitialized(pagePath);
+  flushTiming();
+
+  state.currentChapter = chapterId;
+  if (!state.chapters.has(chapterId)) {
+    state.chapters.set(chapterId, {
+      id: chapterId,
+      label: chapterLabel,
+      enteredAt: new Date().toISOString(),
+      completedAt: null,
+      timeSpentMs: 0,
+    });
+    pushEvent("chapter_enter", `Opened ${chapterLabel}`, chapterId);
+  }
+
+  if (chapterId === "finale") {
+    pushEvent("final_chapter_reached", "Reached Celebrate Now Finale", chapterId);
+  }
+
+  if (!state.sentStart) {
+    state.sentStart = true;
+    sendTelemetry("session_start", pagePath);
+  } else {
+    sendTelemetry("event", pagePath);
+  }
+}
+
+export function trackChapterComplete(chapterId) {
+  const ch = state.chapters.get(chapterId);
+  if (ch && !ch.completedAt) {
+    ch.completedAt = new Date().toISOString();
+    pushEvent("chapter_complete", `Completed ${ch.label}`, chapterId);
+    if (chapterId === "gate") {
+      pushEvent("experience_started", "Started Birthday Journey", chapterId);
+    }
+    if (chapterId === "finale") {
+      pushEvent("experience_completed", "Completed Full Experience", chapterId);
+    }
+  }
+}
+
+export function trackInteraction(type, label) {
+  if (isPrivacyOptOut() || isAutomatedBrowser()) return;
+  pushEvent(type, label, state.currentChapter);
+}
+
+if (typeof window !== "undefined") {
+  window.__vsAnalyticsOptOut = (optOut = true) => {
+    try {
+      localStorage.setItem(OPTOUT_KEY, optOut ? "1" : "0");
+    } catch {
+      // Ignore
+    }
+  };
 }

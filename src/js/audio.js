@@ -242,6 +242,10 @@ class MusicController {
   }
 
   syncUI() {
+    const status = this.isMuted ? "muted" : this.isPlaying ? "playing" : "paused";
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("velvet-music-state", { detail: { status } }));
+    }
     if (!this.btn) return;
     const active = !this.isMuted;
     this.btn.setAttribute("aria-pressed", String(active));

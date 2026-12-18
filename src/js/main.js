@@ -8,7 +8,7 @@ import { CONFIG } from "../config.js";
 import { ICONS, iconSvg } from "./icons.js";
 import { music } from "./audio.js";
 import { initAmbient } from "./ambient.js";
-import { trackPageView } from "./tracker.js";
+import { trackPageView, trackChapterComplete, trackInteraction } from "./tracker.js";
 import {
   animateChapterEnter,
   attachSwipeNavigation,
@@ -131,10 +131,11 @@ function bootstrap() {
 
     const ch = CHAPTERS[currentChapter];
     document.title = `${ch.label} · ${CONFIG.siteName}`;
-    trackPageView(currentChapter === 0 ? "/" : `/chapter/${ch.id}`);
+    trackPageView(currentChapter === 0 ? "/" : `/chapter/${ch.id}`, ch.id, ch.label);
 
     const maybeCleanup = ch.render(stageContainer, {
       onNext: () => {
+        trackChapterComplete(ch.id);
         forwardLocked = false;
         goToChapter(currentChapter + 1);
       },
@@ -207,6 +208,44 @@ function bootstrap() {
       if (pressedOutside && outside(e)) eggDialog.close();
     });
   }
+
+  // Passive interaction & scroll telemetry (no keystrokes or private inputs)
+  const scrollMarks = new Set();
+  stageMain?.addEventListener(
+    "scroll",
+    () => {
+      const maxScroll = stageMain.scrollHeight - stageMain.clientHeight;
+      if (maxScroll <= 40) return;
+      const pct = Math.round((stageMain.scrollTop / maxScroll) * 100);
+      const ch = CHAPTERS[currentChapter];
+      if (pct >= 50 && !scrollMarks.has(`${ch.id}:50`)) {
+        scrollMarks.add(`${ch.id}:50`);
+        trackInteraction("scroll_progress", `Scrolled 50% in ${ch.label}`);
+      }
+      if (pct >= 90 && !scrollMarks.has(`${ch.id}:100`)) {
+        scrollMarks.add(`${ch.id}:100`);
+        trackInteraction("scroll_progress", `Scrolled to bottom in ${ch.label}`);
+      }
+    },
+    { passive: true }
+  );
+
+  stageContainer?.addEventListener(
+    "click",
+    (e) => {
+      const card = e.target.closest(
+        ".wish-card, .lantern-item, .polaroid-card, .gift-box-btn, .wax-seal-btn, [data-celebrate], #btn-celebrate"
+      );
+      if (!card) return;
+      if (card.matches("[data-celebrate], #btn-celebrate")) {
+        trackChapterComplete("finale");
+        trackInteraction("experience_completed", "Triggered Celebrate Now Fireworks");
+      } else {
+        trackInteraction("card_opened", `Interacted with ${card.className.split(" ")[0] || "element"}`);
+      }
+    },
+    { passive: true }
+  );
 
   goToChapter(0);
 }

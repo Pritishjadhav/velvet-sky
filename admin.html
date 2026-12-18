@@ -1,27 +1,27 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Visitor Analytics · Velvet Sky Admin</title>
+    <title>Velvet Sky · Visitor Analytics</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
     <main class="admin-shell">
-      <!-- Login Gate -->
-      <section id="login-view" class="login-card" aria-labelledby="login-title">
-        <span class="admin-pill">Private Access</span>
-        <h1 id="login-title" class="admin-title">Velvet Sky Analytics</h1>
-        <p class="admin-sub">Enter your admin password to view visitor insights.</p>
+      <!-- Login View -->
+      <section id="login-view" class="admin-login-card" aria-labelledby="login-heading">
+        <span class="admin-badge">Private Admin Analytics</span>
+        <h1 id="login-heading" class="admin-title">Velvet Sky</h1>
+        <p class="admin-subtitle">Sign in to view real-time visitor telemetry, chapter engagement, and reports.</p>
 
-        <form id="login-form" class="login-form" method="post" novalidate>
-          <label for="admin-password" class="sr-only">Admin password</label>
+        <form id="login-form" class="admin-form" novalidate>
+          <label for="admin-password" class="admin-label">Admin Password</label>
           <input
             id="admin-password"
             name="password"
@@ -31,48 +31,79 @@
             autocomplete="current-password"
             required
           />
-          <button id="login-submit" type="submit" class="admin-btn-primary">
-            Sign In
-          </button>
-          <p id="login-error" class="admin-error" hidden role="alert"></p>
+          <p id="login-error" class="admin-error" role="alert" hidden></p>
+          <button id="login-submit" type="submit" class="admin-btn-primary">Sign In</button>
         </form>
+        <p class="privacy-note">
+          Privacy-first analytics: anonymous session IDs, no keystrokes, no GPS, DNT/GPC respected.
+        </p>
       </section>
 
-      <!-- Authenticated Dashboard -->
-      <section id="dashboard-view" class="dashboard" hidden>
+      <!-- Dashboard View -->
+      <section id="dashboard-view" class="admin-dash" hidden>
         <header class="dash-header">
           <div>
-            <span class="admin-pill">Live Analytics</span>
-            <h1 class="dash-title">Visitor Dashboard</h1>
+            <div class="dash-brand-row">
+              <span class="live-pill"><span class="live-dot"></span>Live · 15s Auto-Sync</span>
+              <span id="last-updated-label" class="muted-meta">Updated just now</span>
+            </div>
+            <h1 class="dash-title">Velvet Sky Visitor Analytics</h1>
           </div>
           <div class="dash-header-actions">
-            <button id="btn-refresh" type="button" class="admin-btn-ghost">Refresh</button>
-            <button id="btn-logout" type="button" class="admin-btn-ghost">Sign Out</button>
+            <button id="btn-export-csv" type="button" class="admin-btn-outline">Export CSV</button>
+            <button id="btn-export-excel" type="button" class="admin-btn-outline">Export Excel</button>
+            <button id="btn-cleanup" type="button" class="admin-btn-outline" title="Delete expired records">Cleanup</button>
+            <button id="btn-refresh" type="button" class="admin-btn-outline">Refresh</button>
+            <button id="btn-logout" type="button" class="admin-btn-danger-outline">Sign Out</button>
           </div>
         </header>
 
-        <div id="dash-error" class="admin-error" role="alert" hidden style="display:none;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;">
+        <div id="dash-error" class="admin-error dash-error-banner" role="alert" hidden>
           <span id="dash-error-text"></span>
-          <button id="btn-retry-dash" type="button" class="admin-btn-ghost">Retry</button>
+          <button id="btn-retry-dash" type="button" class="admin-btn-outline">Retry</button>
         </div>
 
-        <!-- Summary KPI Cards -->
-        <div class="kpi-grid">
+        <!-- 10 Compact KPI Summary Cards -->
+        <div class="kpi-grid" id="kpi-grid">
           <article class="kpi-card">
             <span class="kpi-label">Total Visitors</span>
             <strong id="kpi-total" class="kpi-value">0</strong>
           </article>
           <article class="kpi-card">
-            <span class="kpi-label">Today's Visitors</span>
+            <span class="kpi-label">Today (IST)</span>
             <strong id="kpi-today" class="kpi-value">0</strong>
           </article>
           <article class="kpi-card">
             <span class="kpi-label">Unique Sessions</span>
             <strong id="kpi-sessions" class="kpi-value">0</strong>
           </article>
-          <article class="kpi-card kpi-card--wide">
-            <span class="kpi-label">Device Breakdown</span>
-            <div id="device-breakdown" class="device-bars"></div>
+          <article class="kpi-card kpi-card--live">
+            <span class="kpi-label">Active Now</span>
+            <strong id="kpi-active" class="kpi-value kpi-value--green">0</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Returning</span>
+            <strong id="kpi-returning" class="kpi-value">0</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Avg Duration</span>
+            <strong id="kpi-duration" class="kpi-value">0s</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Avg Completion</span>
+            <strong id="kpi-completion" class="kpi-value">0%</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Mobile</span>
+            <strong id="kpi-mobile" class="kpi-value">0</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Desktop</span>
+            <strong id="kpi-desktop" class="kpi-value">0</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Tablet</span>
+            <strong id="kpi-tablet" class="kpi-value">0</strong>
           </article>
         </div>
 
@@ -82,50 +113,144 @@
             id="filter-search"
             type="search"
             class="admin-input"
-            placeholder="Search country, city, page, browser, OS, referrer…"
+            placeholder="Search session, device, model, browser, OS, location, chapter…"
           />
+          <select id="filter-preset" class="admin-input" aria-label="Date preset">
+            <option value="all">All Time</option>
+            <option value="today">Today</option>
+            <option value="yesterday">Yesterday</option>
+            <option value="7d">Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+            <option value="month">This Month</option>
+            <option value="custom">Custom Range</option>
+          </select>
+          <input id="filter-from" type="date" class="admin-input" aria-label="From date" />
+          <input id="filter-to" type="date" class="admin-input" aria-label="To date" />
           <select id="filter-device" class="admin-input" aria-label="Filter by device">
             <option value="">All Devices</option>
             <option value="Mobile">Mobile</option>
             <option value="Desktop">Desktop</option>
             <option value="Tablet">Tablet</option>
           </select>
-          <input id="filter-from" type="date" class="admin-input" aria-label="From date" />
-          <input id="filter-to" type="date" class="admin-input" aria-label="To date" />
+          <select id="filter-country" class="admin-input" aria-label="Filter by country">
+            <option value="">All Countries</option>
+          </select>
+          <select id="filter-status" class="admin-input" aria-label="Filter by session status">
+            <option value="">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+            <option value="Offline">Offline</option>
+          </select>
           <button type="submit" class="admin-btn-primary">Apply</button>
-          <button id="btn-clear-filters" type="button" class="admin-btn-ghost">Reset</button>
+          <button id="btn-clear-filters" type="button" class="admin-btn-outline">Reset</button>
         </form>
 
-        <!-- Visitor History Table -->
-        <div class="table-wrap">
-          <table class="visits-table">
-            <thead>
-              <tr>
-                <th scope="col">Date &amp; Time (IST)</th>
-                <th scope="col">Device Type</th>
-                <th scope="col">Device Name / Model</th>
-                <th scope="col">Browser &amp; Version</th>
-                <th scope="col">Operating System</th>
-                <th scope="col">Location (City, State, Country)</th>
-                <th scope="col">Visited Page</th>
-                <th scope="col">Referral</th>
-              </tr>
-            </thead>
-            <tbody id="visits-tbody"></tbody>
-          </table>
-          <p id="empty-state" class="empty-state" hidden>No visitor records match your filters.</p>
-        </div>
+        <!-- Analytics Charts Grid -->
+        <section class="charts-grid" aria-label="Analytics Charts">
+          <article class="chart-card">
+            <div class="chart-head">
+              <h2>Daily Visitor Traffic (IST)</h2>
+            </div>
+            <div id="chart-daily" class="chart-body"></div>
+          </article>
 
-        <!-- Pagination -->
-        <div class="pagination-bar">
-          <span id="page-info" class="page-info">Page 1 of 1</span>
-          <div class="pagination-btns">
-            <button id="btn-prev-page" type="button" class="admin-btn-ghost" disabled>Previous</button>
-            <button id="btn-next-page" type="button" class="admin-btn-ghost" disabled>Next</button>
+          <article class="chart-card">
+            <div class="chart-head">
+              <h2>Hourly Visitor Traffic (IST)</h2>
+            </div>
+            <div id="chart-hourly" class="chart-body"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-head">
+              <h2>Chapter Engagement &amp; Avg Time</h2>
+              <span id="most-visited-badge" class="chip-soft">Most visited: —</span>
+            </div>
+            <div id="chart-chapters" class="chart-body"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-head">
+              <h2>Music &amp; Completion Engagement</h2>
+            </div>
+            <div id="chart-music" class="chart-body"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-head">
+              <h2>Device &amp; Browser Distribution</h2>
+            </div>
+            <div id="chart-device-browser" class="chart-body"></div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-head">
+              <h2>OS &amp; Location Distribution</h2>
+            </div>
+            <div id="chart-os-location" class="chart-body"></div>
+          </article>
+        </section>
+
+        <!-- Visitor Sessions Table -->
+        <section class="table-card">
+          <div class="table-card-head">
+            <h2>Visitor Sessions</h2>
+            <span id="table-count-meta" class="muted-meta">0 sessions</span>
           </div>
-        </div>
+          <div class="table-wrap">
+            <table class="visits-table">
+              <thead>
+                <tr>
+                  <th scope="col">Status</th>
+                  <th scope="col">Entry &amp; Last Active (IST)</th>
+                  <th scope="col">Duration</th>
+                  <th scope="col">Device Type</th>
+                  <th scope="col">Device Name / Model</th>
+                  <th scope="col">Browser &amp; Version</th>
+                  <th scope="col">Operating System</th>
+                  <th scope="col">Location (City, State, Country)</th>
+                  <th scope="col">Chapter &amp; Progress</th>
+                  <th scope="col">Music</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="visits-tbody"></tbody>
+            </table>
+            <p id="empty-state" class="empty-state" hidden>No visitor sessions match your filters.</p>
+          </div>
+
+          <!-- Pagination -->
+          <div class="pagination-bar">
+            <span id="page-info" class="page-info">Page 1 of 1</span>
+            <div class="pagination-btns">
+              <button id="btn-prev-page" type="button" class="admin-btn-outline" disabled>Previous</button>
+              <button id="btn-next-page" type="button" class="admin-btn-outline" disabled>Next</button>
+            </div>
+          </div>
+        </section>
       </section>
     </main>
+
+    <!-- Slide-Over Session Details Panel -->
+    <div id="session-drawer-backdrop" class="drawer-backdrop" hidden>
+      <aside
+        id="session-drawer"
+        class="session-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="drawer-title"
+      >
+        <header class="drawer-header">
+          <div>
+            <span id="drawer-status-pill" class="status-pill status-pill--offline">Offline</span>
+            <h2 id="drawer-title" class="drawer-title">Session Details</h2>
+            <p id="drawer-session-id" class="drawer-sub"></p>
+          </div>
+          <button id="btn-close-drawer" type="button" class="admin-btn-outline" aria-label="Close details">Close</button>
+        </header>
+        <div id="drawer-body" class="drawer-body"></div>
+      </aside>
+    </div>
 
     <script type="module" src="/src/js/admin.js"></script>
   </body>
