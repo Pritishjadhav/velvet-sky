@@ -193,7 +193,16 @@ function bootstrap() {
         goToChapter(currentChapter + 1);
       },
       onBack: () => goToChapter(currentChapter - 1),
-      onReset: () => goToChapter(1),
+      onReset: () => {
+        completedChapters.clear();
+        try {
+          sessionStorage.removeItem(COMPLETED_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+        renderJourneyProgress(true);
+        goToChapter(1);
+      },
       setForwardLocked: (val) => {
         forwardLocked = Boolean(val);
       },
@@ -275,10 +284,10 @@ function bootstrap() {
     "click",
     (e) => {
       const card = e.target.closest(
-        ".wish-card, .lantern-item, .polaroid-card, .gift-box-btn, .wax-seal-btn, [data-celebrate], #btn-celebrate"
+        ".wish-card, .lantern-item, .polaroid-card, .gift-box-btn, .wax-seal-btn, [data-celebrate], #btn-celebrate, #btn-celebrate-now"
       );
       if (!card) return;
-      if (card.matches("[data-celebrate], #btn-celebrate")) {
+      if (card.matches("[data-celebrate], #btn-celebrate, #btn-celebrate-now")) {
         markChapterDone("finale");
         trackChapterComplete("finale");
         trackInteraction("experience_completed", "Triggered Celebrate Now Fireworks");
