@@ -1,0 +1,100 @@
+import { supabaseFetch } from "./_lib/supabase.js";
+
+function parseUserAgent(ua = "") {
+  const s = String(ua);
+
+  // Device category
+  let device_type = "Desktop";
+  if (/iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(s)) {
+    device_type = "Tablet";
+  } else if (/Mobile|iPhone|iPod|Android.*Mobile|BlackBerry|IEMobile|Opera Mini/i.test(s)) {
+    device_type = "Mobile";
+  }
+
+  // OS
+  let os = "Other";
+  if (/iPhone|iPad|iPod/i.test(s)) os = "iOS";
+  else if (/Android/i.test(s)) os = "Android";
+  else if (/Mac OS X|Macintosh/i.test(s)) os = "macOS";
+  else if (/Windows/i.test(s)) os = "Windows";
+  else if (/Linux/i.test(s)) os = "Linux";
+
+  // Browser
+  let browser = "Other";
+  if (/Edg\//i.test(s)) browser = "Edge";
+  else if (/SamsungBrowser/i.test(s)) browser = "Samsung Internet";
+  else if (/OPR\/|Opera/i.test(s)) browser = "Opera";
+  else if (/Firefox\//i.test(s)) browser = "Firefox";
+  else if (/CriOS|Chrome\//i.test(s)) browser = "Chrome";
+  else if (/Safari\//i.test(s)) browser = "Safari";
+
+  return { device_type, browser, os };
+}
+
+function cleanReferrer(raw = "") {
+  const str = String(raw || "").trim();
+  if (!str) return "Direct";
+  try {
+    const u = new URL(str);
+    return u.hostname.replace(/^www\./, "").slice(0, 120) || "Direct";
+  } catch {
+    return str.slice(0, 120) || "Direct";
+  }
+}
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  // Respect Do Not Track / Global Privacy Control
+  if (req.headers["dnt"] === "1" || req.headers["sec-gpc"] === "1") {
+    return res.status(204).end();
+  }
+
+  try {
+    const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    const page_path = String(body.page_path || "/").slice(0, 160);
+    const referrer = cleanReferrer(body.referrer);
+    const session_id = body.session_id ? String(body.session_id).slice(0, 64) : null;
+
+    const { device_type, browser, os } = parseUserAgent(req.headers["user-agent"]);
+
+    // Approximate geo from Vercel Edge headers (never stores IP)
+    const rawCountry = req.headers["x-vercel-ip-country"] || "";
+    const rawCity = req.headers["x-vercel-ip-city"] || "";
+    const country = rawCountry ? String(rawCountry).slice(0, 64) : "Unknown";
+    let city = "Unknown";
+    if (rawCity) {
+      try {
+        city = decodeURIComponent(String(rawCity)).slice(0, 80);
+      } catch {
+        city = String(rawCity).slice(0, 80);
+      }
+    }
+
+    const dbRes = await supabaseFetch("visitor_logs", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        visited_at: new Date().toISOString(),
+        session_id,
+        device_type,
+        browser,
+        os,
+        country,
+        city,
+        page_path,
+        referrer,
+      }),
+    });
+
+    if (!dbRes.ok) {
+      return res.status(502).json({ error: "Failed to store visit" });
+    }
+
+    return res.status(201).json({ ok: true });
+  } catch {
+    return res.status(500).json({ error: "Tracking error" });
+  }
+}

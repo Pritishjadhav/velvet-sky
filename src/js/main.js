@@ -8,6 +8,7 @@ import { CONFIG } from "../config.js";
 import { ICONS, iconSvg } from "./icons.js";
 import { music } from "./audio.js";
 import { initAmbient } from "./ambient.js";
+import { trackPageView } from "./tracker.js";
 import {
   animateChapterEnter,
   attachSwipeNavigation,
@@ -130,6 +131,7 @@ function bootstrap() {
 
     const ch = CHAPTERS[currentChapter];
     document.title = `${ch.label} · ${CONFIG.siteName}`;
+    trackPageView(currentChapter === 0 ? "/" : `/chapter/${ch.id}`);
 
     const maybeCleanup = ch.render(stageContainer, {
       onNext: () => {
